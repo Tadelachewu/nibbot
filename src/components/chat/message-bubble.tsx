@@ -1,0 +1,106 @@
+"use client";
+
+import { cn } from '@/lib/utils';
+import { MapPin, Clock, ArrowRight, ExternalLink, FileText, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+
+export type MessageType = {
+  id: string;
+  content: string;
+  role: 'user' | 'bot';
+  timestamp: Date;
+  data?: any;
+};
+
+export function ChatMessage({ message }: { message: MessageType }) {
+  const isBot = message.role === 'bot';
+
+  return (
+    <div className={cn("flex flex-col", isBot ? "items-start" : "items-end")}>
+      <div className={cn("flex max-w-[85%] gap-3", !isBot && "flex-row-reverse")}>
+        {isBot && (
+          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold shrink-0 shadow-sm">
+            N
+          </div>
+        )}
+        <div className="flex flex-col gap-2">
+          <div
+            className={cn(
+              "px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm",
+              isBot 
+                ? "bg-card text-foreground rounded-tl-none border" 
+                : "bg-primary text-primary-foreground rounded-tr-none"
+            )}
+          >
+            {message.content}
+          </div>
+          
+          {/* Enhanced Content for Bot Responses */}
+          {isBot && message.data && (
+            <div className="mt-2 space-y-3">
+              {/* Branch Information */}
+              {message.data.type === 'branch' && message.data.branches && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {message.data.branches.map((branch: any, idx: number) => (
+                    <Card key={idx} className="bg-card/50 overflow-hidden border-accent/20">
+                      <CardContent className="p-3 space-y-2">
+                        <div className="flex items-center gap-2 font-semibold text-primary text-xs uppercase tracking-wider">
+                          <MapPin className="w-3 h-3" />
+                          {branch.name}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{branch.address}</p>
+                        <div className="flex items-start gap-2 text-[10px] text-muted-foreground bg-secondary/50 p-1.5 rounded">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>{branch.hours}</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* Application Guidance */}
+              {message.data.type === 'guidance' && message.data.prerequisites && (
+                <div className="bg-card border-l-4 border-accent p-4 rounded-r-lg space-y-3 shadow-sm">
+                  <h4 className="font-semibold text-xs flex items-center gap-2 text-primary">
+                    <FileText className="w-4 h-4" />
+                    PREREQUISITES
+                  </h4>
+                  <ul className="space-y-1.5">
+                    {message.data.prerequisites.map((item: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs">
+                        <CheckCircle2 className="w-3 h-3 text-accent mt-0.5 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Portal Redirection */}
+              {message.data.type === 'portal' && (
+                <Button 
+                  asChild 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full border-accent text-accent hover:bg-accent/5 gap-2"
+                >
+                  <a href={message.data.link} target="_blank" rel="noopener noreferrer">
+                    {message.data.label}
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                </Button>
+              )}
+            </div>
+          )}
+
+          <span className="text-[10px] text-muted-foreground px-1 self-start">
+            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

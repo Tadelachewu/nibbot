@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "nib-logo",
+      "description": "Nib International Bank Logo",
+      "imageUrl": "https://picsum.photos/seed/nib123/200/200",
+      "imageHint": "bank logo"
+    },
+    {
+      "id": "hero-banking",
+      "description": "Modern banking background",
+      "imageUrl": "https://picsum.photos/seed/bankhero/1200/800",
+      "imageHint": "banking finance"
+    }
+  ]
 }
