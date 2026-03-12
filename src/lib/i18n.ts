@@ -24,7 +24,27 @@ export const UI_STRINGS = {
     light: "Light",
     dark: "Dark",
     language: "Language",
-    menu: "Navigation Menu"
+    menu: "Navigation Menu",
+    // Admin strings
+    adminDashboard: "Admin Dashboard",
+    manageBotContent: "Manage bot content and user reports",
+    add: "Add",
+    delete: "Delete",
+    saveChanges: "Save Changes",
+    actions: "Actions",
+    question: "Question",
+    answer: "Answer",
+    order: "Order",
+    currency: "Currency",
+    buy: "Buy",
+    sell: "Sell",
+    date: "Date",
+    type: "Type",
+    message: "Message",
+    status: "Status",
+    english: "English",
+    amharic: "Amharic",
+    content: "Content"
   },
   am: {
     welcome: "ወደ ኒብ ኢንተርናሽናል ባንክ እንኳን ደህና መጡ",
@@ -48,6 +68,26 @@ export const UI_STRINGS = {
     light: "ብርሃን",
     dark: "ጨለማ",
     language: "ቋንቋ",
-    menu: "የአሰሳ ሜኑ"
+    menu: "የአሰሳ ሜኑ",
+    // Admin strings
+    adminDashboard: "የአስተዳዳሪ ዳሽቦርድ",
+    manageBotContent: "የቦት ይዘቶችን እና የተጠቃሚ ሪፖርቶችን ያስተዳድሩ",
+    add: "ጨምር",
+    delete: "ሰርዝ",
+    saveChanges: "ለውጦችን አስቀምጥ",
+    actions: "ተግባራት",
+    question: "ጥያቄ",
+    answer: "መልስ",
+    order: "ቅደም ተከተል",
+    currency: "ምንዛሬ",
+    buy: "መግዣ",
+    sell: "መሸጫ",
+    date: "ቀን",
+    type: "አይነት",
+    message: "መልዕክት",
+    status: "ሁኔታ",
+    english: "እንግሊዝኛ",
+    amharic: "አማርኛ",
+    content: "ይዘት"
   }
 };

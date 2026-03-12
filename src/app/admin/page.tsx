@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -131,22 +132,20 @@ export default function AdminPage() {
             N
           </div>
           <div>
-            <h1 className="text-xl font-bold text-primary">Nib assistant Admin</h1>
+            <h1 className="text-xl font-bold text-primary">{t.adminDashboard}</h1>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Back to Bot */}
           <Button variant="ghost" size="sm" asChild className="gap-2">
             <a href="/">
               <ArrowLeft className="w-4 h-4" />
-              Bot
+              {t.chatbot}
             </a>
           </Button>
 
           <div className="w-px h-6 bg-border mx-2" />
 
-          {/* Admin Language Selector */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2 h-9 border-accent/20">
@@ -160,7 +159,6 @@ export default function AdminPage() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Theme Toggle */}
           <Button
             variant="outline"
             size="icon"
@@ -175,8 +173,8 @@ export default function AdminPage() {
 
       <main className="container mx-auto p-8 max-w-6xl">
         <div className="mb-8">
-          <h2 className="text-2xl font-bold text-foreground">Dashboard Management</h2>
-          <p className="text-muted-foreground">Manage bot content and view user interactions in {adminLanguage === 'en' ? 'English' : 'አማርኛ'}.</p>
+          <h2 className="text-2xl font-bold text-foreground">{t.adminDashboard}</h2>
+          <p className="text-muted-foreground">{t.manageBotContent}</p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
@@ -191,16 +189,27 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t.faqs}</CardTitle>
-                <CardDescription>Add or remove frequently asked questions.</CardDescription>
+                <CardDescription>{t.manageBotContent}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg bg-muted/20">
-                  <Input placeholder="Question (EN)" value={newFaq.qEn} onChange={e => setNewFaq({...newFaq, qEn: e.target.value})} />
-                  <Input placeholder="Question (AM)" value={newFaq.qAm} onChange={e => setNewFaq({...newFaq, qAm: e.target.value})} />
-                  <Textarea placeholder="Answer (EN)" value={newFaq.aEn} onChange={e => setNewFaq({...newFaq, aEn: e.target.value})} />
-                  <Textarea placeholder="Answer (AM)" value={newFaq.aAm} onChange={e => setNewFaq({...newFaq, aAm: e.target.value})} />
-                  <Input type="number" placeholder="Order" value={newFaq.order} onChange={e => setNewFaq({...newFaq, order: Number(e.target.value)})} />
-                  <Button onClick={handleAddFaq} className="gap-2"><Plus className="w-4 h-4" /> Add FAQ</Button>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-sm text-primary underline">{t.english}</h3>
+                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({...newFaq, qEn: e.target.value})} />
+                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({...newFaq, aEn: e.target.value})} />
+                  </div>
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-sm text-primary underline">{t.amharic}</h3>
+                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({...newFaq, qAm: e.target.value})} />
+                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({...newFaq, aAm: e.target.value})} />
+                  </div>
+                  <div className="md:col-span-2 flex gap-4 items-end">
+                    <div className="flex-1 space-y-2">
+                      <label className="text-xs font-bold">{t.order}</label>
+                      <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({...newFaq, order: Number(e.target.value)})} />
+                    </div>
+                    <Button onClick={handleAddFaq} className="gap-2 h-10 px-8"><Plus className="w-4 h-4" /> {t.add}</Button>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -223,9 +232,12 @@ export default function AdminPage() {
               <CardHeader>
                 <CardTitle>{t.aboutUs}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-bold">English Content</label>
+                  <label className="text-sm font-bold flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-primary" />
+                    {t.english} {t.content}
+                  </label>
                   <Textarea 
                     className="min-h-[200px]" 
                     defaultValue={aboutUs?.content?.en} 
@@ -233,14 +245,17 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-bold">Amharic Content</label>
+                  <label className="text-sm font-bold flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-primary" />
+                    {t.amharic} {t.content}
+                  </label>
                   <Textarea 
                     className="min-h-[200px]" 
                     defaultValue={aboutUs?.content?.am} 
                     onChange={e => setEditingAbout({...editingAbout, am: e.target.value})} 
                   />
                 </div>
-                <Button onClick={handleUpdateAbout} className="gap-2"><Save className="w-4 h-4" /> Save Changes</Button>
+                <Button onClick={handleUpdateAbout} className="gap-2 h-11 px-8"><Save className="w-4 h-4" /> {t.saveChanges}</Button>
               </CardContent>
             </Card>
           </TabsContent>
@@ -251,31 +266,40 @@ export default function AdminPage() {
                 <CardTitle>{t.exchangeRate}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid grid-cols-4 gap-4 border p-4 rounded-lg bg-muted/20">
-                  <Input placeholder="Currency (e.g. USD)" value={newRate.currency} onChange={e => setNewRate({...newRate, currency: e.target.value})} />
-                  <Input placeholder="Buy Rate" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
-                  <Input placeholder="Sell Rate" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
-                  <Button onClick={handleAddRate} className="gap-2"><Plus className="w-4 h-4" /> Add Rate</Button>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.currency}</label>
+                    <Input placeholder="e.g. USD" value={newRate.currency} onChange={e => setNewRate({...newRate, currency: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.buy}</label>
+                    <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.sell}</label>
+                    <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
+                  </div>
+                  <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
                 </div>
 
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Currency</TableHead>
-                      <TableHead>Buy</TableHead>
-                      <TableHead>Sell</TableHead>
-                      <TableHead>Actions</TableHead>
+                    <TableRow className="bg-muted/30">
+                      <TableHead className="font-bold">{t.currency}</TableHead>
+                      <TableHead className="font-bold">{t.buy}</TableHead>
+                      <TableHead className="font-bold">{t.sell}</TableHead>
+                      <TableHead className="font-bold">{t.actions}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {ratesLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : rates?.map(rate => (
                       <TableRow key={rate.id}>
                         <TableCell className="font-bold">{rate.currency}</TableCell>
-                        <TableCell className="text-green-600 font-mono">{rate.buy}</TableCell>
-                        <TableCell className="text-red-600 font-mono">{rate.sell}</TableCell>
+                        <TableCell className="text-green-600 font-mono font-bold">{rate.buy}</TableCell>
+                        <TableCell className="text-red-600 font-mono font-bold">{rate.sell}</TableCell>
                         <TableCell>
                           <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))}>
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -290,16 +314,15 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t.notifyUs}</CardTitle>
-                <CardDescription>Messages sent via "Notify Us" flow.</CardDescription>
               </CardHeader>
               <CardContent>
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Message</TableHead>
-                      <TableHead>Status</TableHead>
+                    <TableRow className="bg-muted/30">
+                      <TableHead className="font-bold">{t.date}</TableHead>
+                      <TableHead className="font-bold">{t.type}</TableHead>
+                      <TableHead className="font-bold">{t.message}</TableHead>
+                      <TableHead className="font-bold">{t.status}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
