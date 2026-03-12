@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -32,12 +31,37 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Plus, Trash2, Save, MessageSquare, Info, RefreshCcw, Bell } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { 
+  Loader2, 
+  Plus, 
+  Trash2, 
+  Save, 
+  MessageSquare, 
+  Info, 
+  RefreshCcw, 
+  Bell, 
+  Languages, 
+  Sun, 
+  Moon,
+  ArrowLeft
+} from 'lucide-react';
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from '@/components/ui/dropdown-menu';
+import { Language, UI_STRINGS } from '@/lib/i18n';
 
 export default function AdminPage() {
   const db = useFirestore();
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState('faqs');
+  const [adminLanguage, setAdminLanguage] = useState<Language>('en');
+  
+  const t = UI_STRINGS[adminLanguage];
 
   // Firestore Queries
   const faqsQuery = query(collection(db!, 'faqs'), orderBy('order', 'asc'));
@@ -99,157 +123,203 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="container mx-auto p-8 max-w-6xl">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-primary">Nib assistant Admin</h1>
-          <p className="text-muted-foreground">Manage bot content and view user interactions.</p>
+    <div className="min-h-screen bg-background">
+      {/* Admin Header */}
+      <header className="h-16 border-b bg-background/95 backdrop-blur sticky top-0 z-40 px-8 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-sm">
+            N
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-primary">Nib assistant Admin</h1>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild><a href="/">Back to Bot</a></Button>
+
+        <div className="flex items-center gap-3">
+          {/* Back to Bot */}
+          <Button variant="ghost" size="sm" asChild className="gap-2">
+            <a href="/">
+              <ArrowLeft className="w-4 h-4" />
+              Bot
+            </a>
+          </Button>
+
+          <div className="w-px h-6 bg-border mx-2" />
+
+          {/* Admin Language Selector */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="gap-2 h-9 border-accent/20">
+                <Languages className="w-4 h-4 text-accent" />
+                <span className="font-semibold">{adminLanguage === 'en' ? 'English' : 'አማርኛ'}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setAdminLanguage('en')}>English</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAdminLanguage('am')}>አማርኛ</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Theme Toggle */}
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 border-accent/20"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-accent" />
+            <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-accent" />
+          </Button>
         </div>
-      </div>
+      </header>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 h-12">
-          <TabsTrigger value="faqs" className="gap-2"><MessageSquare className="w-4 h-4" /> FAQs</TabsTrigger>
-          <TabsTrigger value="about" className="gap-2"><Info className="w-4 h-4" /> About Us</TabsTrigger>
-          <TabsTrigger value="rates" className="gap-2"><RefreshCcw className="w-4 h-4" /> Exchange Rates</TabsTrigger>
-          <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> Notifications</TabsTrigger>
-        </TabsList>
+      <main className="container mx-auto p-8 max-w-6xl">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-foreground">Dashboard Management</h2>
+          <p className="text-muted-foreground">Manage bot content and view user interactions in {adminLanguage === 'en' ? 'English' : 'አማርኛ'}.</p>
+        </div>
 
-        <TabsContent value="faqs">
-          <Card>
-            <CardHeader>
-              <CardTitle>Manage FAQs</CardTitle>
-              <CardDescription>Add or remove frequently asked questions.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg bg-muted/20">
-                <Input placeholder="Question (EN)" value={newFaq.qEn} onChange={e => setNewFaq({...newFaq, qEn: e.target.value})} />
-                <Input placeholder="Question (AM)" value={newFaq.qAm} onChange={e => setNewFaq({...newFaq, qAm: e.target.value})} />
-                <Textarea placeholder="Answer (EN)" value={newFaq.aEn} onChange={e => setNewFaq({...newFaq, aEn: e.target.value})} />
-                <Textarea placeholder="Answer (AM)" value={newFaq.aAm} onChange={e => setNewFaq({...newFaq, aAm: e.target.value})} />
-                <Input type="number" placeholder="Order" value={newFaq.order} onChange={e => setNewFaq({...newFaq, order: Number(e.target.value)})} />
-                <Button onClick={handleAddFaq} className="gap-2"><Plus className="w-4 h-4" /> Add FAQ</Button>
-              </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4 h-12">
+            <TabsTrigger value="faqs" className="gap-2"><MessageSquare className="w-4 h-4" /> {t.faqs}</TabsTrigger>
+            <TabsTrigger value="about" className="gap-2"><Info className="w-4 h-4" /> {t.aboutUs}</TabsTrigger>
+            <TabsTrigger value="rates" className="gap-2"><RefreshCcw className="w-4 h-4" /> {t.exchangeRate}</TabsTrigger>
+            <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> {t.notifyUs}</TabsTrigger>
+          </TabsList>
 
-              <div className="space-y-2">
-                {faqsLoading ? <Loader2 className="animate-spin" /> : faqs?.map(faq => (
-                  <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
-                    <div>
-                      <p className="font-semibold text-sm">{faq.question?.en}</p>
-                      <p className="text-xs text-muted-foreground">{faq.answer?.en.substring(0, 100)}...</p>
+          <TabsContent value="faqs">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.faqs}</CardTitle>
+                <CardDescription>Add or remove frequently asked questions.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg bg-muted/20">
+                  <Input placeholder="Question (EN)" value={newFaq.qEn} onChange={e => setNewFaq({...newFaq, qEn: e.target.value})} />
+                  <Input placeholder="Question (AM)" value={newFaq.qAm} onChange={e => setNewFaq({...newFaq, qAm: e.target.value})} />
+                  <Textarea placeholder="Answer (EN)" value={newFaq.aEn} onChange={e => setNewFaq({...newFaq, aEn: e.target.value})} />
+                  <Textarea placeholder="Answer (AM)" value={newFaq.aAm} onChange={e => setNewFaq({...newFaq, aAm: e.target.value})} />
+                  <Input type="number" placeholder="Order" value={newFaq.order} onChange={e => setNewFaq({...newFaq, order: Number(e.target.value)})} />
+                  <Button onClick={handleAddFaq} className="gap-2"><Plus className="w-4 h-4" /> Add FAQ</Button>
+                </div>
+
+                <div className="space-y-2">
+                  {faqsLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : faqs?.map(faq => (
+                    <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
+                      <div>
+                        <p className="font-semibold text-sm">{faq.question?.[adminLanguage]}</p>
+                        <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100)}...</p>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteFaq(faq.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteFaq(faq.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="about">
-          <Card>
-            <CardHeader>
-              <CardTitle>Edit About Us</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm font-bold">English Content</label>
-                <Textarea 
-                  className="min-h-[200px]" 
-                  defaultValue={aboutUs?.content?.en} 
-                  onChange={e => setEditingAbout({...editingAbout, en: e.target.value})} 
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-bold">Amharic Content</label>
-                <Textarea 
-                  className="min-h-[200px]" 
-                  defaultValue={aboutUs?.content?.am} 
-                  onChange={e => setEditingAbout({...editingAbout, am: e.target.value})} 
-                />
-              </div>
-              <Button onClick={handleUpdateAbout} className="gap-2"><Save className="w-4 h-4" /> Save Changes</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="rates">
-          <Card>
-            <CardHeader>
-              <CardTitle>Exchange Rates</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid grid-cols-4 gap-4 border p-4 rounded-lg bg-muted/20">
-                <Input placeholder="Currency (e.g. USD)" value={newRate.currency} onChange={e => setNewRate({...newRate, currency: e.target.value})} />
-                <Input placeholder="Buy Rate" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
-                <Input placeholder="Sell Rate" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
-                <Button onClick={handleAddRate} className="gap-2"><Plus className="w-4 h-4" /> Add Rate</Button>
-              </div>
-
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Currency</TableHead>
-                    <TableHead>Buy</TableHead>
-                    <TableHead>Sell</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {ratesLoading ? <Loader2 className="animate-spin" /> : rates?.map(rate => (
-                    <TableRow key={rate.id}>
-                      <TableCell className="font-bold">{rate.currency}</TableCell>
-                      <TableCell className="text-green-600 font-mono">{rate.buy}</TableCell>
-                      <TableCell className="text-red-600 font-mono">{rate.sell}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
                   ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-        <TabsContent value="notifications">
-          <Card>
-            <CardHeader>
-              <CardTitle>User Notifications</CardTitle>
-              <CardDescription>Messages sent via "Notify Us" flow.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Message</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {notifLoading ? <Loader2 className="animate-spin" /> : notifications?.map(n => (
-                    <TableRow key={n.id}>
-                      <TableCell className="text-xs">{n.timestamp?.toDate().toLocaleString()}</TableCell>
-                      <TableCell><Badge variant="outline">{n.type}</Badge></TableCell>
-                      <TableCell className="text-sm">{n.message}</TableCell>
-                      <TableCell>
-                        <Badge variant={n.status === 'new' ? 'default' : 'secondary'}>{n.status}</Badge>
-                      </TableCell>
+          <TabsContent value="about">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.aboutUs}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-bold">English Content</label>
+                  <Textarea 
+                    className="min-h-[200px]" 
+                    defaultValue={aboutUs?.content?.en} 
+                    onChange={e => setEditingAbout({...editingAbout, en: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-bold">Amharic Content</label>
+                  <Textarea 
+                    className="min-h-[200px]" 
+                    defaultValue={aboutUs?.content?.am} 
+                    onChange={e => setEditingAbout({...editingAbout, am: e.target.value})} 
+                  />
+                </div>
+                <Button onClick={handleUpdateAbout} className="gap-2"><Save className="w-4 h-4" /> Save Changes</Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="rates">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.exchangeRate}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-4 gap-4 border p-4 rounded-lg bg-muted/20">
+                  <Input placeholder="Currency (e.g. USD)" value={newRate.currency} onChange={e => setNewRate({...newRate, currency: e.target.value})} />
+                  <Input placeholder="Buy Rate" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
+                  <Input placeholder="Sell Rate" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
+                  <Button onClick={handleAddRate} className="gap-2"><Plus className="w-4 h-4" /> Add Rate</Button>
+                </div>
+
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Currency</TableHead>
+                      <TableHead>Buy</TableHead>
+                      <TableHead>Sell</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                  </TableHeader>
+                  <TableBody>
+                    {ratesLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : rates?.map(rate => (
+                      <TableRow key={rate.id}>
+                        <TableCell className="font-bold">{rate.currency}</TableCell>
+                        <TableCell className="text-green-600 font-mono">{rate.buy}</TableCell>
+                        <TableCell className="text-red-600 font-mono">{rate.sell}</TableCell>
+                        <TableCell>
+                          <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="notifications">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.notifyUs}</CardTitle>
+                <CardDescription>Messages sent via "Notify Us" flow.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Message</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {notifLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : notifications?.map(n => (
+                      <TableRow key={n.id}>
+                        <TableCell className="text-xs">{n.timestamp?.toDate().toLocaleString()}</TableCell>
+                        <TableCell><Badge variant="outline">{n.type}</Badge></TableCell>
+                        <TableCell className="text-sm">{n.message}</TableCell>
+                        <TableCell>
+                          <Badge variant={n.status === 'new' ? 'default' : 'secondary'}>{n.status}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </main>
     </div>
   );
 }
