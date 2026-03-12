@@ -37,17 +37,61 @@
       },
       "required": ["title", "category", "kycRequirements", "dataSource"]
     },
-    "UserSession": {
-      "title": "User Session",
-      "description": "Tracks verified KYC state for the current session",
+    "FAQ": {
+      "title": "FAQ",
+      "description": "Frequently Asked Question",
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "object",
+          "properties": {
+            "en": { "type": "string" },
+            "am": { "type": "string" }
+          }
+        },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "en": { "type": "string" },
+            "am": { "type": "string" }
+          }
+        },
+        "order": { "type": "number" }
+      }
+    },
+    "ExchangeRate": {
+      "title": "Exchange Rate",
+      "type": "object",
+      "properties": {
+        "currency": { "type": "string" },
+        "buy": { "type": "string" },
+        "sell": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User feedback or report",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "verifiedRequirements": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
-        "activeServiceId": { "type": "string" }
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["new", "read", "resolved"] }
+      }
+    },
+    "AboutUs": {
+      "title": "About Us",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "object",
+          "properties": {
+            "en": { "type": "string" },
+            "am": { "type": "string" }
+          }
+        }
       }
     }
   },
@@ -58,6 +102,22 @@
     "/services/{serviceId}": {
       "schema": "BankingService",
       "description": "Collection of all configurable banking services"
+    },
+    "/faqs/{faqId}": {
+      "schema": "FAQ",
+      "description": "Collection of FAQs"
+    },
+    "/exchangeRates/{rateId}": {
+      "schema": "ExchangeRate",
+      "description": "Collection of exchange rates"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications/reports"
+    },
+    "/config/aboutUs": {
+      "schema": "AboutUs",
+      "description": "Singleton document for About Us content"
     }
   }
 }

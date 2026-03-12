@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { ChatMessage, MessageType } from '@/components/chat/message-bubble';
 import { ChatInput } from '@/components/chat/chat-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -11,7 +11,19 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2, ShieldCheck } from 'lucide-react';
-import { MOCK_API } from '@/lib/mock-api';
+import { 
+  useCollection, 
+  useDoc, 
+  useFirestore 
+} from '@/firebase';
+import { 
+  collection, 
+  doc, 
+  addDoc, 
+  query, 
+  orderBy, 
+  serverTimestamp 
+} from 'firebase/firestore';
 
 interface ChatContainerProps {
   language: Language;
@@ -20,12 +32,25 @@ interface ChatContainerProps {
 }
 
 export function ChatContainer({ language, onLanguageChange, sidebarAction }: ChatContainerProps) {
+  const db = useFirestore();
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [currentKycStep, setCurrentKycStep] = useState<string | null>(null);
+  const [notificationState, setNotificationState] = useState(false);
+  
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const t = UI_STRINGS[language];
+
+  // Firestore Data
+  const faqsQuery = useMemo(() => query(collection(db!, 'faqs'), orderBy('order', 'asc')), [db]);
+  const { data: faqs } = useCollection(faqsQuery);
+  
+  const aboutUsRef = useMemo(() => doc(db!, 'config', 'aboutUs'), [db]);
+  const { data: aboutUs } = useDoc(aboutUsRef);
+  
+  const ratesRef = useMemo(() => collection(db!, 'exchangeRates'), [db]);
+  const { data: rates } = useCollection(ratesRef);
 
   const scrollToBottom = () => {
     if (scrollRef.current) {
@@ -56,31 +81,52 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     ]);
   };
 
-  const handleSendMessage = async (query: string) => {
-    if (!query.trim()) return;
+  const handleSendMessage = async (queryText: string) => {
+    if (!queryText.trim()) return;
 
-    // Avoid double-processing if the query is the same as the last sidebar action
-    // but check if it's actually coming from input
-    addMessage(query, 'user');
+    addMessage(queryText, 'user');
     setIsTyping(true);
 
     try {
-      const lowerQuery = query.toLowerCase();
+      const lowerQuery = queryText.toLowerCase();
       
-      // Handle Mock "API" flows
-      if (lowerQuery.includes('exchange rate')) {
-        const rates = await MOCK_API.getExchangeRates();
-        addMessage(t.exchangeRate, 'bot', { type: 'table', rates });
+      // Handle Notify Us Flow
+      if (notificationState) {
+        await addDoc(collection(db!, 'notifications'), {
+          message: queryText,
+          type: 'User Report',
+          timestamp: serverTimestamp(),
+          status: 'new'
+        });
+        addMessage(language === 'en' ? "Thank you! Your message has been sent to our team." : "አመሰግናለሁ! መልእክትዎ ለቡድናችን ተልኳል።", 'bot');
+        setNotificationState(false);
+        setIsTyping(false);
+        return;
+      }
+
+      if (lowerQuery.includes('notify') || lowerQuery.includes('report')) {
+        addMessage(language === 'en' ? "Please type the message or issue you want to report to the bank:" : "እባክዎን ለባንኩ ማሳወቅ የሚፈልጉትን መልዕክት ወይም ቅሬታ ይጻፉ፡", 'bot');
+        setNotificationState(true);
+      }
+      else if (lowerQuery.includes('exchange rate')) {
+        if (rates && rates.length > 0) {
+          addMessage(t.exchangeRate, 'bot', { type: 'table', rates });
+        } else {
+          addMessage(language === 'en' ? "Exchange rates are currently unavailable." : "የምንዛሬ ተመኖች በአሁኑ ጊዜ አልተገኙም።", 'bot');
+        }
       } 
       else if (lowerQuery.includes('faq') || lowerQuery.includes('questions')) {
-        const faqs = await MOCK_API.getFAQs();
-        addMessage(t.faqs, 'bot', { type: 'faq', faqs });
+        if (faqs && faqs.length > 0) {
+          addMessage(t.faqs, 'bot', { type: 'faq', faqs });
+        } else {
+          addMessage(language === 'en' ? "FAQs are being updated." : "ተደጋጋሚ ጥያቄዎች በመዘመን ላይ ናቸው።", 'bot');
+        }
       } 
       else if (lowerQuery.includes('about nib') || lowerQuery.includes('about us')) {
-        const about = await MOCK_API.getAboutUs(language);
-        addMessage(about, 'bot');
+        const content = aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
+        addMessage(content, 'bot');
       }
-      // Handle KYC Flows (Mocked for Demo)
+      // Handle KYC Flows
       else if (lowerQuery.includes('account') || lowerQuery.includes('balance') || lowerQuery.includes('transaction')) {
         if (!currentKycStep) {
           addMessage(language === 'en' ? "To access your account information, I need to verify your identity. Please enter your Account Number:" : "የሂሳብዎን መረጃ ለማግኘት እባክዎን የሂሳብ ቁጥርዎን ያስገቡ፡", 'bot');
@@ -97,17 +143,11 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           setCurrentKycStep(null);
         }
       } 
-      // General Fallback to AI
       else {
-        const response = await retrieveGeneralBankingInfo({ query, language });
+        const response = await retrieveGeneralBankingInfo({ query: queryText, language });
         addMessage(response, 'bot');
       }
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Communication Error",
-        description: "I'm having trouble reaching the main bank systems."
-      });
       addMessage("I apologize, I'm experiencing some technical difficulties.", 'bot');
     } finally {
       setIsTyping(false);
