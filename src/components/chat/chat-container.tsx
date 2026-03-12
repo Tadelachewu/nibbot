@@ -19,9 +19,10 @@ import { Language } from '@/lib/i18n';
 
 interface ChatContainerProps {
   language: Language;
+  onLanguageChange: (lang: Language) => void;
 }
 
-export function ChatContainer({ language }: ChatContainerProps) {
+export function ChatContainer({ language, onLanguageChange }: ChatContainerProps) {
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -53,13 +54,17 @@ export function ChatContainer({ language }: ChatContainerProps) {
   const handleSendMessage = async (query: string) => {
     if (!query.trim()) return;
 
+    if (query === "Change Language") {
+      onLanguageChange(language === 'en' ? 'am' : 'en');
+      return;
+    }
+
     addMessage(query, 'user');
     setIsTyping(true);
 
     try {
       const lowerQuery = query.toLowerCase();
 
-      // Heuristic routing based on English keywords (even if user asks in Amharic, Genkit handles it)
       if (lowerQuery.includes('branch') || lowerQuery.includes('location') || lowerQuery.includes('address') || lowerQuery.includes('hours')) {
         const result = await branchContactLocator({ query, language });
         addMessage(result.response, 'bot', { type: 'branch', branches: result.branches });
@@ -67,16 +72,6 @@ export function ChatContainer({ language }: ChatContainerProps) {
         const serviceType = lowerQuery.includes('loan') ? 'loan' : lowerQuery.includes('card') ? 'credit card' : 'new account';
         const result = await getServiceApplicationGuidance({ serviceType, language });
         addMessage(result.guidance, 'bot', { type: 'guidance', prerequisites: result.prerequisites });
-      } else if (lowerQuery.includes('balance') || lowerQuery.includes('transaction') || lowerQuery.includes('history')) {
-        const portalText = language === 'en' 
-          ? "To check your balance or transaction history, please log in to our secure Nib Online Portal. For security reasons, I cannot access your personal financial data directly."
-          : "የሂሳብ ቀሪዎን ወይም የግብይት ታሪክዎን ለመፈተሽ፣ እባክዎ ደህንነቱ የተጠበቀውን የኒብ ኦንላይን ፖርታል ይጠቀሙ። ለደህንነት ሲባል የግል የፋይናንስ መረጃዎን በቀጥታ ማግኘት አልችልም።";
-        
-        addMessage(portalText, 'bot', { 
-          type: 'portal', 
-          link: 'https://nibbank.com/online-portal',
-          label: language === 'en' ? 'Visit Secure Portal' : 'ፖርታሉን ይጎብኙ' 
-        });
       } else {
         const response = await retrieveGeneralBankingInfo({ query, language });
         addMessage(response, 'bot');
@@ -86,9 +81,9 @@ export function ChatContainer({ language }: ChatContainerProps) {
       toast({
         variant: "destructive",
         title: "Communication Error",
-        description: "I'm having trouble reaching the main bank systems. Please try again later."
+        description: "I'm having trouble reaching the main bank systems."
       });
-      addMessage("I apologize, I'm experiencing some technical difficulties. Please try again or contact a live agent.", 'bot');
+      addMessage("I apologize, I'm experiencing some technical difficulties. Please try again later.", 'bot');
     } finally {
       setIsTyping(false);
     }
@@ -99,12 +94,12 @@ export function ChatContainer({ language }: ChatContainerProps) {
   };
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto border-x bg-background/50">
-      <ScrollArea className="flex-1 p-4">
+    <div className="flex flex-col h-full max-w-2xl mx-auto bg-white">
+      <ScrollArea className="flex-1">
         {messages.length === 0 ? (
           <WelcomeOnboarding onAction={handleQuickAction} language={language} />
         ) : (
-          <div className="space-y-6 pb-20">
+          <div className="space-y-6 p-4 pb-24">
             {messages.map((msg) => (
               <ChatMessage key={msg.id} message={msg} language={language} />
             ))}
@@ -124,7 +119,7 @@ export function ChatContainer({ language }: ChatContainerProps) {
           </div>
         )}
       </ScrollArea>
-      <div className="p-4 bg-background border-t">
+      <div className="p-4 bg-white sticky bottom-0 border-t">
         <ChatInput onSend={handleSendMessage} disabled={isTyping} language={language} />
       </div>
     </div>

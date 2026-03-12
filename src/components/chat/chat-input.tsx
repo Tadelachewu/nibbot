@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, KeyboardEvent } from 'react';
-import { SendHorizontal } from 'lucide-react';
+import { SendHorizontal, Smile } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 
 interface ChatInputProps {
@@ -23,31 +23,36 @@ export function ChatInput({ onSend, disabled, language }: ChatInputProps) {
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
       e.preventDefault();
       handleSend();
     }
   };
 
   return (
-    <div className="flex gap-2 items-end">
-      <Textarea
+    <div className="flex gap-3 items-center bg-gray-50/50 p-2 rounded-full border shadow-sm">
+      <Button variant="ghost" size="icon" className="h-10 w-10 text-gray-400 shrink-0">
+        <Smile className="w-6 h-6" />
+      </Button>
+      
+      <Input
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={t.placeholder}
-        className="min-h-[48px] max-h-32 bg-secondary/30 resize-none border-none focus-visible:ring-1 focus-visible:ring-primary/20"
-        rows={1}
+        className="flex-1 border-none bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm h-10"
         disabled={disabled}
       />
+      
       <Button 
         onClick={handleSend} 
         disabled={!input.trim() || disabled}
+        variant="ghost"
         size="icon"
-        className="h-11 w-11 shrink-0 rounded-xl"
+        className="h-10 w-10 shrink-0 text-primary hover:text-primary/80"
       >
-        <SendHorizontal className="w-5 h-5" />
+        <SendHorizontal className="w-6 h-6" />
       </Button>
     </div>
   );

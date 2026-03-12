@@ -1,8 +1,17 @@
 "use client";
 
-import { Info, MapPin, CreditCard, Landmark, ShieldCheck } from 'lucide-react';
+import { 
+  Building2, 
+  UserCog, 
+  RefreshCcw, 
+  Bell, 
+  HelpCircle, 
+  Info, 
+  Languages 
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Language, UI_STRINGS } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 interface WelcomeOnboardingProps {
   onAction: (action: string) => void;
@@ -12,67 +21,78 @@ interface WelcomeOnboardingProps {
 export function WelcomeOnboarding({ onAction, language }: WelcomeOnboardingProps) {
   const t = UI_STRINGS[language];
   
-  const quickActions = [
+  const menuItems = [
     {
-      icon: <MapPin className="w-4 h-4" />,
-      label: t.findBranch,
-      query: t.findBranchQuery
+      icon: <Building2 className="w-5 h-5" />,
+      label: t.bankServices,
+      query: "Bank Services Info"
     },
     {
-      icon: <Landmark className="w-4 h-4" />,
-      label: t.openAccount,
-      query: t.openAccountQuery
+      icon: <UserCog className="w-5 h-5" />,
+      label: t.selfService,
+      query: "Self Service options"
     },
     {
-      icon: <CreditCard className="w-4 h-4" />,
-      label: t.applyLoan,
-      query: t.applyLoanQuery
+      icon: <RefreshCcw className="w-5 h-5" />,
+      label: t.exchangeRate,
+      query: "Latest Exchange Rates"
     },
     {
-      icon: <Info className="w-4 h-4" />,
-      label: t.checkBalance,
-      query: t.checkBalanceQuery
+      icon: <Bell className="w-5 h-5" />,
+      label: t.notifyUs,
+      query: "Notify Bank"
+    },
+    {
+      icon: <HelpCircle className="w-5 h-5" />,
+      label: t.faqs,
+      query: "Frequently Asked Questions"
+    },
+    {
+      icon: <Info className="w-5 h-5" />,
+      label: t.aboutUs,
+      query: "About Nib Bank"
+    },
+    {
+      icon: <Languages className="w-5 h-5" />,
+      label: t.changeLanguage,
+      query: "Change Language",
+      isSpecial: true
     }
   ];
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] py-8 px-4 text-center max-w-xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="space-y-4">
-        <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center text-primary-foreground text-3xl font-bold shadow-xl mx-auto ring-4 ring-primary/10">
-          N
-        </div>
-        <div className="space-y-2">
-          <h2 className="text-3xl font-headline font-bold text-primary tracking-tight">{t.welcome}</h2>
-          <p className="text-muted-foreground text-base leading-relaxed">
-            {t.subWelcome}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-        {quickActions.map((action, idx) => (
-          <Button
-            key={idx}
-            variant="outline"
-            className="h-auto py-4 px-4 flex flex-col items-center gap-2 justify-center border-accent/20 hover:border-accent hover:bg-accent/5 group transition-all"
-            onClick={() => onAction(action.query)}
-          >
-            <div className="p-2 bg-accent/10 rounded-full text-accent group-hover:bg-accent group-hover:text-white transition-colors">
-              {action.icon}
+    <div className="flex flex-col py-8 px-8 max-w-md mx-auto space-y-0">
+      {menuItems.map((item, idx) => (
+        <div key={idx} className="flex flex-col items-start group">
+          <div className="flex items-center gap-6 w-full">
+            {/* Icon Wrapper */}
+            <div className="relative z-10">
+              <div className={cn(
+                "w-10 h-10 rounded-full border-2 border-primary/20 bg-white flex items-center justify-center text-primary group-hover:border-primary group-hover:bg-primary/5 transition-all",
+                item.isSpecial && "border-accent/40 text-accent"
+              )}>
+                {item.icon}
+              </div>
             </div>
-            <span className="text-xs font-semibold text-primary/80 group-hover:text-primary">{action.label}</span>
-          </Button>
-        ))}
-      </div>
 
-      <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase tracking-widest pt-4">
-        <div className="flex items-center gap-1">
-          <ShieldCheck className="w-3 h-3" />
-          {t.secure}
+            {/* Label */}
+            <Button
+              variant="ghost"
+              className="flex-1 justify-start h-auto py-3 px-0 text-gray-700 hover:text-primary hover:bg-transparent font-semibold text-sm transition-colors"
+              onClick={() => onAction(item.query)}
+            >
+              {item.label}
+            </Button>
+          </div>
+
+          {/* Dotted Line Connector */}
+          {idx < menuItems.length - 1 && (
+            <div className="ml-[19px] py-1">
+              <div className="w-0.5 h-10 border-l-2 border-dotted border-gray-300"></div>
+            </div>
+          )}
         </div>
-        <div className="w-1 h-1 bg-muted-foreground/30 rounded-full" />
-        <div>{t.powered}</div>
-      </div>
+      ))}
     </div>
   );
 }
