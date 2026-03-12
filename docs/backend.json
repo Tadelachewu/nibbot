@@ -1,0 +1,63 @@
+
+{
+  "entities": {
+    "BankingService": {
+      "title": "Banking Service",
+      "description": "A configurable banking service category or sub-service.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "object",
+          "description": "Multilingual titles",
+          "properties": {
+            "en": { "type": "string" },
+            "am": { "type": "string" }
+          }
+        },
+        "category": { "type": "string", "description": "Group e.g. Accounts, Loans, Cards" },
+        "kycRequirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["account", "phone", "pin", "otp", "document"]
+          },
+          "description": "Sequential steps for authentication"
+        },
+        "dataSource": {
+          "type": "string",
+          "enum": ["api", "document", "manual"],
+          "description": "Where the AI gets its data"
+        },
+        "responseType": {
+          "type": "string",
+          "enum": ["text", "table", "form", "chart"],
+          "description": "How to render the result"
+        },
+        "manualContent": { "type": "string", "description": "Knowledge base text for 'manual' source" }
+      },
+      "required": ["title", "category", "kycRequirements", "dataSource"]
+    },
+    "UserSession": {
+      "title": "User Session",
+      "description": "Tracks verified KYC state for the current session",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "verifiedRequirements": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "activeServiceId": { "type": "string" }
+      }
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/services/{serviceId}": {
+      "schema": "BankingService",
+      "description": "Collection of all configurable banking services"
+    }
+  }
+}
