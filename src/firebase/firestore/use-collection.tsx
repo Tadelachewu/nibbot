@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
-import { 
-  Query, 
-  onSnapshot, 
-  QuerySnapshot, 
-  DocumentData 
+import { useState, useEffect, useRef } from 'react';
+import {
+  Query,
+  onSnapshot,
+  QuerySnapshot,
+  DocumentData
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -15,6 +15,7 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
   const [data, setData] = useState<(T & { id: string })[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const prevSnapshotRef = useRef<string>('');
 
   useEffect(() => {
     if (!query) {
@@ -30,7 +31,16 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
           ...(doc.data() as T),
           id: doc.id,
         }));
-        setData(items);
+        try {
+          const serialized = JSON.stringify(items);
+          if (serialized !== prevSnapshotRef.current) {
+            prevSnapshotRef.current = serialized;
+            setData(items);
+          }
+        } catch (e) {
+          // Fallback: if serialization fails, always set data
+          setData(items);
+        }
         setLoading(false);
       },
       (err) => {

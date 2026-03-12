@@ -35,7 +35,7 @@ export type NibAIAnalysisOutput = z.infer<typeof NibAIAnalysisOutputSchema>;
 
 export async function analyzeBankingQuery(input: NibAIAnalysisInput): Promise<NibAIAnalysisOutput> {
   const apiKey = process.env.OPENROUTER_API_KEY;
-  
+
   const systemPrompt = `You are Nib assistant, a helpful and highly intelligent virtual assistant for Nib International Bank.
 Use the provided banking context to answer user questions. 
 If the information is not in the context, use your general banking knowledge but prioritize the bank's specific data.
@@ -58,31 +58,21 @@ About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank
   ];
 
   try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        "model": "openai/gpt-oss-120b:free",
-        "messages": messages,
-        "reasoning": { "enabled": true }
-      })
-    });
+    // Use Ollama (local) instead of OpenRouter. Ensure an Ollama server is reachable at OLLAMA_HOST or http://localhost:11434
+    const { callOllama } = await import('@/ai/ollama');
+    const { raw, message } = await callOllama(messages, process.env.OLLAMA_MODEL || 'llama3');
 
-    const result = await response.json();
-    if (!result.choices || result.choices.length === 0) {
-      throw new Error("Invalid response from OpenRouter");
+    if (!message) {
+      console.error('Ollama returned unexpected shape', raw);
+      throw new Error('Invalid response from Ollama');
     }
 
-    const message = result.choices[0].message;
     return {
-      content: message.content,
-      reasoning_details: message.reasoning_details || null
+      content: message.content || message.text || '',
+      reasoning_details: message.reasoning_details || raw.reasoning_details || null
     };
   } catch (error) {
-    console.error("OpenRouter Error:", error);
+    console.error("Ollama Error:", error);
     return {
       content: input.language === 'am' ? "ይቅርታ፣ ቴክኒካዊ ችግር አጋጥሞኛል።" : "I apologize, I'm experiencing some technical difficulties.",
     };

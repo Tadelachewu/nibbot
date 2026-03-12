@@ -10,9 +10,9 @@ import { SidebarInset } from '@/components/ui/sidebar';
 
 export default function Home() {
   const [language, setLanguage] = useState<Language>('en');
-  const [lastAction, setLastAction] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<{ type: string; query: string } | null>(null);
 
-  const handleSidebarAction = (action: string) => {
+  const handleSidebarAction = (action: { type: string; query: string }) => {
     setLastAction(action);
   };
 
@@ -22,10 +22,10 @@ export default function Home() {
       <SidebarInset className="flex flex-col min-w-0">
         <Header language={language} onLanguageChange={setLanguage} />
         <main className="flex-1 overflow-hidden relative bg-muted/10">
-          <ChatContainer 
-            language={language} 
-            onLanguageChange={setLanguage} 
-            sidebarAction={lastAction} 
+          <ChatContainer
+            language={language}
+            onLanguageChange={setLanguage}
+            sidebarAction={lastAction}
           />
         </main>
       </SidebarInset>

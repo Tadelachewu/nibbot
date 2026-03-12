@@ -7,61 +7,62 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { 
-  useCollection, 
-  useDoc, 
-  useFirestore 
+import {
+  useCollection,
+  useDoc,
+  useFirestore
 } from '@/firebase';
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  addDoc, 
-  deleteDoc, 
-  query, 
-  orderBy, 
-  serverTimestamp 
+import {
+  collection,
+  doc,
+  setDoc,
+  addDoc,
+  deleteDoc,
+  query,
+  orderBy,
+  serverTimestamp
 } from 'firebase/firestore';
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
+import { localStore } from '@/lib/localStore';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from 'next-themes';
-import { 
-  Loader2, 
-  Plus, 
-  Trash2, 
-  Save, 
-  MessageSquare, 
-  Info, 
-  RefreshCcw, 
-  Bell, 
-  Languages, 
-  Sun, 
+import {
+  Loader2,
+  Plus,
+  Trash2,
+  Save,
+  MessageSquare,
+  Info,
+  RefreshCcw,
+  Bell,
+  Languages,
+  Sun,
   Moon,
   ArrowLeft,
   Settings2,
   Database,
   Globe
 } from 'lucide-react';
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuTrigger 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@/components/ui/select';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -75,20 +76,20 @@ export default function AdminPage() {
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState('faqs');
   const [adminLanguage, setAdminLanguage] = useState<Language>('en');
-  
+
   const t = UI_STRINGS[adminLanguage];
 
   // Firestore Queries
   const faqsQuery = query(collection(db!, 'faqs'), orderBy('order', 'asc'));
   const { data: faqs, loading: faqsLoading } = useCollection(faqsQuery);
-  
+
   const { data: aboutUs, loading: aboutLoading } = useDoc(doc(db!, 'config', 'aboutUs'));
-  
+
   const ratesQuery = query(collection(db!, 'exchangeRates'), orderBy('currency', 'asc'));
   const { data: rates, loading: ratesLoading } = useCollection(ratesQuery);
 
   const { data: rateConfig } = useDoc(doc(db!, 'config', 'exchangeRate'));
-  
+
   const notificationsQuery = query(collection(db!, 'notifications'), orderBy('timestamp', 'desc'));
   const { data: notifications, loading: notifLoading } = useCollection(notificationsQuery);
 
@@ -100,7 +101,7 @@ export default function AdminPage() {
   const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
   const [newService, setNewService] = useState({ titleEn: '', titleAm: '', category: '', kyc: [] as string[] });
-  
+
   const [rateSource, setRateSource] = useState<'manual' | 'api'>('manual');
   const [apiUrl, setApiUrl] = useState('');
 
@@ -117,11 +118,13 @@ export default function AdminPage() {
       return;
     }
     try {
-      addDoc(collection(db!, 'faqs'), {
+      const docRef = await addDoc(collection(db!, 'faqs'), {
         question: { en: newFaq.qEn, am: newFaq.qAm },
         answer: { en: newFaq.aEn, am: newFaq.aAm },
         order: Number(newFaq.order)
       });
+      // Persist locally with same id for simulation
+      localStore.addFaq({ question: { en: newFaq.qEn, am: newFaq.qAm }, answer: { en: newFaq.aEn, am: newFaq.aAm }, order: Number(newFaq.order), id: docRef.id });
       setNewFaq({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
       toast({ title: "FAQ Added" });
     } catch (e) {
@@ -134,6 +137,8 @@ export default function AdminPage() {
       setDoc(doc(db!, 'config', 'aboutUs'), {
         content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
       }, { merge: true });
+      // Persist locally
+      localStore.setAbout({ en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' });
       toast({ title: "About Us Updated" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error updating" });
@@ -148,6 +153,8 @@ export default function AdminPage() {
         apiUrl: source === 'api' ? apiUrl : '',
         updatedAt: serverTimestamp()
       }, { merge: true });
+      // Persist locally
+      localStore.setRateConfig({ source, apiUrl: source === 'api' ? apiUrl : '' });
       toast({ title: `Exchange Rate Source set to ${source.toUpperCase()}` });
     } catch (e) {
       toast({ variant: "destructive", title: "Error updating config" });
@@ -159,6 +166,7 @@ export default function AdminPage() {
       setDoc(doc(db!, 'config', 'exchangeRate'), {
         apiUrl
       }, { merge: true });
+      localStore.setRateConfig({ ...(localStore.getRateConfig() || {}), apiUrl });
       toast({ title: "API URL Saved" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error saving API URL" });
@@ -171,10 +179,12 @@ export default function AdminPage() {
       return;
     }
     try {
-      addDoc(collection(db!, 'exchangeRates'), {
+      const docRef = await addDoc(collection(db!, 'exchangeRates'), {
         ...newRate,
         updatedAt: serverTimestamp()
       });
+      // Persist locally with same id
+      localStore.addRate({ currency: newRate.currency, buy: newRate.buy, sell: newRate.sell, id: docRef.id });
       setNewRate({ currency: '', buy: '', sell: '' });
       toast({ title: "Rate Added" });
     } catch (e) {
@@ -199,13 +209,44 @@ export default function AdminPage() {
       ];
 
       for (const s of defaultServices) {
-        await addDoc(collection(db!, 'services'), s);
+        const docRef = await addDoc(collection(db!, 'services'), s);
+        // persist locally with same id
+        localStore.addService({ ...(s as any), id: docRef.id });
       }
 
+      // Persist exchange rate config
       await setDoc(doc(db!, 'config', 'exchangeRate'), {
         source: 'manual',
         apiUrl: ''
       });
+
+      // Also persist some default FAQs and rates locally and in Firestore for simulation
+      const defaultFaqs = [
+        { question: { en: 'How do I open an account?', am: 'እንዴት ሂሳብ እንደማከፍል?' }, answer: { en: 'Visit any branch with your ID.', am: 'ማንኛውንም ቅርንጫፍ ይጎብኙ ከመታወቂያዎ ጋር.' }, order: 1 },
+        { question: { en: 'What are your working hours?', am: 'የስራ ሰዓቶቻችሁ ምንድን ናቸው?' }, answer: { en: 'Mon-Fri 8:30-4:30', am: 'ሰኞ-አርብ 8:30-4:30' }, order: 2 }
+      ];
+
+      const defaultRates = [
+        { currency: 'USD', buy: '54.50', sell: '55.00' },
+        { currency: 'EUR', buy: '59.20', sell: '59.80' }
+      ];
+
+      for (const f of defaultFaqs) {
+        const d = await addDoc(collection(db!, 'faqs'), f);
+        localStore.addFaq({ question: f.question, answer: f.answer, order: f.order, id: d.id });
+      }
+
+      for (const r of defaultRates) {
+        const d = await addDoc(collection(db!, 'exchangeRates'), { ...r, updatedAt: serverTimestamp() });
+        localStore.addRate({ currency: r.currency, buy: r.buy, sell: r.sell, id: d.id });
+      }
+
+      // Persist about and services locally
+      localStore.setAbout({ en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services.", am: "ኒብ ኢንተርናሽናል ባንክ (ኒብ) ግንቦት 18 ቀን 1991 ዓ.ም. ተመሠረተ። ባንኩ ዘመናዊ የባንክ አገልግሎቶችን ለደንበኞቹ በማቅረብ ላይ ይገኛል።" });
+
+      for (const s of defaultServices) {
+        localStore.addService({ title: s.title, category: s.category, kycRequirements: s.kycRequirements });
+      }
 
       toast({ title: "Default data seeded successfully!" });
     } catch (e) {
@@ -283,18 +324,18 @@ export default function AdminPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
                   <div className="space-y-4">
                     <h3 className="font-bold text-sm text-primary underline">{t.english}</h3>
-                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({...newFaq, qEn: e.target.value})} />
-                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({...newFaq, aEn: e.target.value})} />
+                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
+                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
                   </div>
                   <div className="space-y-4">
                     <h3 className="font-bold text-sm text-primary underline">{t.amharic}</h3>
-                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({...newFaq, qAm: e.target.value})} />
-                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({...newFaq, aAm: e.target.value})} />
+                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({ ...newFaq, qAm: e.target.value })} />
+                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({ ...newFaq, aAm: e.target.value })} />
                   </div>
                   <div className="md:col-span-2 flex gap-4 items-end">
                     <div className="flex-1 space-y-2">
                       <label className="text-xs font-bold">{t.order}</label>
-                      <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({...newFaq, order: Number(e.target.value)})} />
+                      <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
                     </div>
                     <Button onClick={handleAddFaq} className="gap-2 h-10 px-8"><Plus className="w-4 h-4" /> {t.add}</Button>
                   </div>
@@ -307,7 +348,7 @@ export default function AdminPage() {
                         <p className="font-semibold text-sm">{faq.question?.[adminLanguage] || faq.question?.['en']}</p>
                         <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100) || faq.answer?.['en']?.substring(0, 100)}...</p>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'faqs', faq.id)); localStore.deleteFaq(faq.id); }}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
                   ))}
                 </div>
@@ -326,10 +367,10 @@ export default function AdminPage() {
                     <span className="w-2 h-2 rounded-full bg-primary" />
                     {t.english} {t.content}
                   </label>
-                  <Textarea 
-                    className="min-h-[150px]" 
+                  <Textarea
+                    className="min-h-[150px]"
                     placeholder={aboutUs?.content?.en || "Enter English content..."}
-                    onChange={e => setEditingAbout({...editingAbout, en: e.target.value})} 
+                    onChange={e => setEditingAbout({ ...editingAbout, en: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
@@ -337,10 +378,10 @@ export default function AdminPage() {
                     <span className="w-2 h-2 rounded-full bg-primary" />
                     {t.amharic} {t.content}
                   </label>
-                  <Textarea 
-                    className="min-h-[150px]" 
+                  <Textarea
+                    className="min-h-[150px]"
                     placeholder={aboutUs?.content?.am || "Enter Amharic content..."}
-                    onChange={e => setEditingAbout({...editingAbout, am: e.target.value})} 
+                    onChange={e => setEditingAbout({ ...editingAbout, am: e.target.value })}
                   />
                 </div>
                 <Button onClick={handleUpdateAbout} className="gap-2 h-11 px-8"><Save className="w-4 h-4" /> {t.saveChanges}</Button>
@@ -355,8 +396,8 @@ export default function AdminPage() {
                   <span>{t.exchangeRate}</span>
                   <div className="flex items-center gap-4 bg-muted/40 p-2 rounded-lg border">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Source:</span>
-                    <RadioGroup 
-                      value={rateSource} 
+                    <RadioGroup
+                      value={rateSource}
                       onValueChange={(val: 'manual' | 'api') => handleUpdateRateConfig(val)}
                       className="flex gap-4"
                     >
@@ -381,10 +422,10 @@ export default function AdminPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">The bot will fetch real-time rates from the configured API endpoint. Manual rates below will be ignored in the chat.</p>
                     <div className="flex gap-2">
-                      <Input 
-                        placeholder="https://api.example.com/rates" 
-                        value={apiUrl} 
-                        onChange={e => setApiUrl(e.target.value)} 
+                      <Input
+                        placeholder="https://api.example.com/rates"
+                        value={apiUrl}
+                        onChange={e => setApiUrl(e.target.value)}
                         className="flex-1"
                       />
                       <Button onClick={handleSaveApiUrl} size="sm" className="gap-2"><Save className="w-4 h-4" /> Save URL</Button>
@@ -394,7 +435,7 @@ export default function AdminPage() {
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
                     <div className="space-y-2">
                       <label className="text-xs font-bold">{t.currency}</label>
-                      <Select onValueChange={(val) => setNewRate({...newRate, currency: val})} value={newRate.currency}>
+                      <Select onValueChange={(val) => setNewRate({ ...newRate, currency: val })} value={newRate.currency}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select Currency" />
                         </SelectTrigger>
@@ -407,11 +448,11 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold">{t.buy}</label>
-                      <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
+                      <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({ ...newRate, buy: e.target.value })} />
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold">{t.sell}</label>
-                      <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
+                      <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({ ...newRate, sell: e.target.value })} />
                     </div>
                     <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
                   </div>
@@ -433,7 +474,7 @@ export default function AdminPage() {
                         <TableCell className="text-green-600 font-mono font-bold">{rate.buy}</TableCell>
                         <TableCell className="text-red-600 font-mono font-bold">{rate.sell}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))} disabled={rateSource === 'api'}>
+                          <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'exchangeRates', rate.id)); localStore.deleteRate(rate.id); }} disabled={rateSource === 'api'}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </TableCell>
@@ -462,7 +503,7 @@ export default function AdminPage() {
                           {service.kycRequirements?.map((k: string) => <Badge key={k} className="text-[9px] h-4">{k}</Badge>)}
                         </div>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'services', service.id)); localStore.deleteService(service.id); }}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
                   ))}
                 </div>

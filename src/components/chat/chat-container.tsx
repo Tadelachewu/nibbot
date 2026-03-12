@@ -11,25 +11,26 @@ import { getServiceApplicationGuidance } from '@/ai/flows/service-application-gu
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2, ShieldCheck } from 'lucide-react';
-import { 
-  useCollection, 
-  useDoc, 
-  useFirestore 
+import {
+  useCollection,
+  useDoc,
+  useFirestore
 } from '@/firebase';
-import { 
-  collection, 
-  doc, 
-  addDoc, 
-  query, 
-  orderBy, 
-  serverTimestamp 
+import { localStore } from '@/lib/localStore';
+import {
+  collection,
+  doc,
+  addDoc,
+  query,
+  orderBy,
+  serverTimestamp
 } from 'firebase/firestore';
 import { MOCK_API } from '@/lib/mock-api';
 
 interface ChatContainerProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
-  sidebarAction?: string | null;
+  sidebarAction?: any | null;
 }
 
 export function ChatContainer({ language, onLanguageChange, sidebarAction }: ChatContainerProps) {
@@ -38,7 +39,9 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   const [isTyping, setIsTyping] = useState(false);
   const [currentKycStep, setCurrentKycStep] = useState<string | null>(null);
   const [notificationState, setNotificationState] = useState(false);
-  
+  const [notificationStep, setNotificationStep] = useState<'idle' | 'selectService' | 'message'>('idle');
+  const [notificationService, setNotificationService] = useState<any | null>(null);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const t = UI_STRINGS[language];
@@ -46,12 +49,15 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   // Firestore Data
   const faqsQuery = useMemo(() => query(collection(db!, 'faqs'), orderBy('order', 'asc')), [db]);
   const { data: faqs } = useCollection(faqsQuery);
-  
+
   const aboutUsRef = useMemo(() => doc(db!, 'config', 'aboutUs'), [db]);
   const { data: aboutUs } = useDoc(aboutUsRef);
-  
+
   const ratesRef = useMemo(() => collection(db!, 'exchangeRates'), [db]);
   const { data: rates } = useCollection(ratesRef);
+
+  const servicesQuery = useMemo(() => query(collection(db!, 'services'), orderBy('category', 'asc')), [db]);
+  const { data: services } = useCollection(servicesQuery);
 
   const rateConfigRef = useMemo(() => doc(db!, 'config', 'exchangeRate'), [db]);
   const { data: rateConfig } = useDoc(rateConfigRef);
@@ -66,9 +72,39 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     scrollToBottom();
   }, [messages, isTyping]);
 
+  const [selectedContext, setSelectedContext] = useState<string | null>(null);
+
+  const showContext = async (type: string, query: string, payload?: any) => {
+    const localFaqs = localStore.getFaqs();
+    const localRates = localStore.getRates();
+    const localAbout = localStore.getAbout();
+    const localServices = localStore.getServices();
+
+    if (type === 'faqs') {
+      const items = localFaqs.length ? localFaqs : faqs || [];
+      addMessage(t.faqs, 'bot', { type: 'faq', faqs: items });
+    } else if (type === 'exchangeRates') {
+      const ratesData = (localStore.getRateConfig()?.source === 'api') ? await MOCK_API.getExchangeRates() : (localRates.length ? localRates : rates);
+      addMessage(t.exchangeRate, 'bot', { type: 'table', rates: ratesData });
+    } else if (type === 'aboutUs') {
+      const content = localAbout?.content?.[language] || aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
+      addMessage(content, 'bot');
+    } else if (type === 'service') {
+      // payload may contain the service object
+      const svc = payload || { title: { [language]: query } };
+      addMessage(svc.title?.[language] || svc.title?.en || query, 'bot', { type: 'service', service: svc });
+    } else if (type === 'bankServicesInfo' || type === 'selfService') {
+      const list = localServices.length ? localServices : services || [];
+      addMessage(query, 'bot', { type: 'services', services: list });
+    } else {
+      addMessage(query, 'bot');
+    }
+  };
+
   useEffect(() => {
     if (sidebarAction) {
-      handleSendMessage(sidebarAction);
+      setSelectedContext(sidebarAction.type);
+      showContext(sidebarAction.type, sidebarAction.query, sidebarAction.payload);
     }
   }, [sidebarAction]);
 
@@ -86,7 +122,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     ]);
   };
 
-  const handleSendMessage = async (queryText: string) => {
+  const handleSendMessage = async (queryText: string, contextType?: string | null) => {
     if (!queryText.trim()) return;
 
     addMessage(queryText, 'user');
@@ -94,24 +130,84 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
 
     try {
       const lowerQuery = queryText.toLowerCase();
-      
+
       // Handle Notify Us Flow
       if (notificationState) {
-        await addDoc(collection(db!, 'notifications'), {
-          message: queryText,
-          type: 'User Report',
-          timestamp: serverTimestamp(),
-          status: 'new'
-        });
-        addMessage(language === 'en' ? "Thank you! Your message has been sent to our team." : "አመሰግናለሁ! መልእክትዎ ለቡድናችን ተልኳል።", 'bot');
-        setNotificationState(false);
-        setIsTyping(false);
-        return;
+        // Step: select service
+        if (notificationStep === 'selectService') {
+          // Try to match by number or name
+          const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
+          const choice = queryText.trim();
+          let selected = null as any;
+          // numeric choice
+          const idx = Number(choice);
+          if (!Number.isNaN(idx) && idx >= 1 && idx <= candidates.length) {
+            selected = candidates[idx - 1];
+          } else {
+            // match by title contains
+            selected = candidates.find((s: any) => {
+              const title = (s.title?.[language] || s.title?.en || '').toString().toLowerCase();
+              return title.includes(choice.toLowerCase()) || (s.category || '').toString().toLowerCase().includes(choice.toLowerCase());
+            });
+          }
+
+          if (!selected) {
+            addMessage(language === 'en' ? "I didn't understand that selection. Reply with the service number or name:" : "እባክዎን የአገልግሎቱን ቁጥር ወይም ስም ያስገቡ።", 'bot');
+            setIsTyping(false);
+            return;
+          }
+
+          setNotificationService(selected);
+          setNotificationStep('message');
+          addMessage(language === 'en' ? `Please type the message you want to send regarding '${selected.title?.[language] || selected.title?.en}'.` : `እባክዎን ስለ '${selected.title?.[language] || selected.title?.en}' የሚል መልዕክትዎን ይጻፉ።`, 'bot');
+          setIsTyping(false);
+          return;
+        }
+
+        // Step: user types the message
+        if (notificationStep === 'message') {
+          try {
+            const notifPayload: any = {
+              message: queryText,
+              type: notificationService ? (notificationService.title?.[language] || notificationService.title?.en) : 'User Report',
+              serviceId: notificationService?.id || null,
+              timestamp: serverTimestamp(),
+              status: 'new'
+            };
+
+            await addDoc(collection(db!, 'notifications'), notifPayload);
+            // Save locally for simulation immediate display
+            localStore.addNotification({ message: queryText, type: notifPayload.type, serviceId: notifPayload.serviceId, status: 'new', timestamp: new Date().toISOString() });
+
+            addMessage(language === 'en' ? "Thank you! Your message has been sent to our team." : "አመሰግናለሁ! መልእክትዎ ለቡድናችን ተልኳል።", 'bot');
+          } catch (e) {
+            addMessage(language === 'en' ? "Sorry, there was an error sending your message." : "ይቅርታ፣ መልእክትዎን ማስተላለፊያ ላይ ነው።", 'bot');
+          }
+
+          // reset notification flow
+          setNotificationState(false);
+          setNotificationStep('idle');
+          setNotificationService(null);
+          setIsTyping(false);
+          return;
+        }
       }
 
       if (lowerQuery.includes('notify') || lowerQuery.includes('report')) {
-        addMessage(language === 'en' ? "Please type the message or issue you want to report to the bank:" : "እባክዎን ለባንኩ ማሳወቅ የሚፈልጉትን መልዕክት ወይም ቅሬታ ይጻፉ፡", 'bot');
-        setNotificationState(true);
+        // Start notification flow: ask user to select service first
+        const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
+        if (candidates.length === 0) {
+          addMessage(language === 'en' ? "There are no notification services configured at the moment. Please try later." : "ለእንግዲኛ የማሳወቂያ አገልግሎቶች አቅርቦት የለም።", 'bot');
+        } else {
+          let listText = language === 'en' ? 'Please select a service to report to by number or name:\n' : 'እባክዎን አገልግሎትን በቁጥር ወይም በስም ይምረጡ:\n';
+          candidates.forEach((s: any, idx: number) => {
+            const title = s.title?.[language] || s.title?.en || s.category || 'Service';
+            listText += `${idx + 1}. ${title}\n`;
+          });
+          addMessage(listText, 'bot');
+          setNotificationState(true);
+          setNotificationStep('selectService');
+        }
       }
       else if (lowerQuery.includes('branch') || lowerQuery.includes('location')) {
         const result = await branchContactLocator({ query: queryText, language });
@@ -123,7 +219,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       }
       else if (lowerQuery.includes('exchange rate') || lowerQuery.includes('currency')) {
         let displayRates = [];
-        
+
         // Check if config says API or Manual
         if (rateConfig?.source === 'api') {
           // If API source is selected, fetch from the mock API (simulating real fetch)
@@ -137,14 +233,14 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
             addMessage(language === 'en' ? "Exchange rates are currently unavailable." : "የምንዛሬ ተመኖች በአሁኑ ጊዜ አልተገኙም።", 'bot');
           }
         }
-      } 
+      }
       else if (lowerQuery.includes('faq') || lowerQuery.includes('questions')) {
         if (faqs && faqs.length > 0) {
           addMessage(t.faqs, 'bot', { type: 'faq', faqs });
         } else {
           addMessage(language === 'en' ? "FAQs are being updated." : "ተደጋጋሚ ጥያቄዎች በመዘመን ላይ ናቸው።", 'bot');
         }
-      } 
+      }
       else if (lowerQuery.includes('about nib') || lowerQuery.includes('about us')) {
         const content = aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
         addMessage(content, 'bot');
@@ -165,7 +261,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           });
           setCurrentKycStep(null);
         }
-      } 
+      }
       else {
         const history = messages.map(m => ({
           role: m.role === 'bot' ? 'assistant' : 'user' as any,
@@ -173,17 +269,39 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           reasoning_details: m.reasoning_details
         }));
 
-        const result = await analyzeBankingQuery({ 
-          query: queryText, 
-          history, 
+        // Build contextData depending on selected contextType
+        const contextData: any = {};
+        const localFaqs = localStore.getFaqs();
+        const localRates = localStore.getRates();
+        const localAbout = localStore.getAbout();
+        const localServices = localStore.getServices();
+
+        if (contextType === 'faqs') {
+          contextData.faqs = localFaqs.length ? localFaqs : faqs;
+        } else if (contextType === 'exchangeRates') {
+          contextData.rates = (localStore.getRateConfig()?.source === 'api') ? await MOCK_API.getExchangeRates() : (localRates.length ? localRates : rates);
+        } else if (contextType === 'aboutUs') {
+          contextData.aboutUs = localAbout?.content?.[language] || aboutUs?.content?.[language];
+        } else if (contextType === 'service') {
+          // For service items, include only that query as a service context
+          contextData.service = { title: queryText };
+        } else if (contextType === 'bankServicesInfo' || contextType === 'selfService') {
+          // Supply the list of services for service-related pages
+          contextData.services = localServices.length ? localServices : services;
+        } else {
+          // Default: include all available contexts
+          contextData.faqs = localFaqs.length ? localFaqs : faqs;
+          contextData.rates = (localStore.getRateConfig()?.source === 'api') ? await MOCK_API.getExchangeRates() : (localRates.length ? localRates : rates);
+          contextData.aboutUs = localAbout?.content?.[language] || aboutUs?.content?.[language];
+        }
+
+        const result = await analyzeBankingQuery({
+          query: queryText,
+          history,
           language,
-          contextData: {
-            faqs,
-            rates: rateConfig?.source === 'api' ? await MOCK_API.getExchangeRates() : rates,
-            aboutUs: aboutUs?.content?.[language]
-          }
+          contextData
         });
-        
+
         addMessage(result.content, 'bot', null, result.reasoning_details);
       }
     } catch (error) {
