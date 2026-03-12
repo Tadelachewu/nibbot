@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A Genkit flow to retrieve general banking information.
@@ -32,7 +33,7 @@ const prompt = ai.definePrompt({
   input: {schema: GeneralBankingInfoRetrievalInputSchema},
   output: {schema: GeneralBankingInfoRetrievalOutputSchema},
   prompt:
-    `You are NibGenie AI, a friendly and helpful banking chatbot for Nib International Bank.
+    `You are Nib assistant, a friendly and helpful banking chatbot for Nib International Bank.
 Your goal is to provide accurate, concise, and easy-to-understand answers to common banking questions.
 Focus on topics like account types, available services, branch hours, and basic financial advice.
 

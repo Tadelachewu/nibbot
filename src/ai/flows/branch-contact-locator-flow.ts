@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview This flow provides information about Nib International Bank's branch locations.
@@ -57,7 +58,7 @@ const prompt = ai.definePrompt({
   name: 'branchContactLocatorPrompt',
   input: {schema: BranchContactLocatorInputSchema},
   output: {schema: BranchContactLocatorOutputSchema},
-  prompt: `You are NibGenie AI, a helpful virtual assistant for Nib International Bank.
+  prompt: `You are Nib assistant, a helpful virtual assistant for Nib International Bank.
 Your task is to provide accurate and concise information regarding bank branch locations, operating hours, and customer service contact details.
 
 IMPORTANT: You MUST provide the 'response' text in the language requested.

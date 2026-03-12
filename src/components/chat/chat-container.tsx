@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ChatMessage, MessageType } from '@/components/chat/message-bubble';
 import { ChatInput } from '@/components/chat/chat-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,7 +10,7 @@ import {
 } from '@/ai/flows/general-banking-info-retrieval';
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
-import { Building2, ShieldCheck, UserCircle } from 'lucide-react';
+import { Building2, ShieldCheck } from 'lucide-react';
 
 interface ChatContainerProps {
   language: Language;
@@ -62,8 +62,6 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     setIsTyping(true);
 
     try {
-      // Logic for Dynamic KYC and Service handling
-      // For now, we simulate the flow based on your requirements
       const lowerQuery = query.toLowerCase();
       
       if (lowerQuery.includes('account') || lowerQuery.includes('balance') || lowerQuery.includes('transaction')) {
@@ -108,7 +106,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-primary">{t.welcome}</h2>
               <p className="text-muted-foreground max-w-sm mx-auto">
-                Select a service from the sidebar or type a question to get started with NibGenie.
+                Select a service from the sidebar or type a question to get started with {t.chatbot}.
               </p>
             </div>
             <div className="flex gap-4 p-4 bg-accent/5 rounded-xl border border-accent/10 items-center max-w-md">

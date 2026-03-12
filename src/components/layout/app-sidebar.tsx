@@ -8,7 +8,6 @@ import {
   Bell, 
   HelpCircle, 
   Info, 
-  MessageSquareText
 } from 'lucide-react';
 import { 
   Sidebar, 
@@ -22,7 +21,6 @@ import {
   SidebarMenuButton 
 } from '@/components/ui/sidebar';
 import { Language, UI_STRINGS } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
 interface AppSidebarProps {
   language: Language;
@@ -73,8 +71,8 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
             N
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-lg text-primary leading-tight">NibGenie</span>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">AI Assistant</span>
+            <span className="font-bold text-lg text-primary leading-tight">{t.chatbot}</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">{t.assistantLabel}</span>
           </div>
         </div>
       </SidebarHeader>

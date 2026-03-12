@@ -6,7 +6,7 @@ import { ThemeProvider } from 'next-themes';
 import { SidebarProvider } from '@/components/ui/sidebar';
 
 export const metadata: Metadata = {
-  title: 'NibGenie AI | Nib International Bank',
+  title: 'Nib assistant | Nib International Bank',
   description: 'Your intelligent 24/7 banking assistant from Nib International Bank.',
 };
 
