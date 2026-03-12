@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -20,9 +21,10 @@ import { Language } from '@/lib/i18n';
 interface ChatContainerProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
+  sidebarAction?: string | null;
 }
 
-export function ChatContainer({ language, onLanguageChange }: ChatContainerProps) {
+export function ChatContainer({ language, onLanguageChange, sidebarAction }: ChatContainerProps) {
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -37,6 +39,13 @@ export function ChatContainer({ language, onLanguageChange }: ChatContainerProps
   useEffect(() => {
     scrollToBottom();
   }, [messages, isTyping]);
+
+  // Handle actions triggered from the sidebar
+  useEffect(() => {
+    if (sidebarAction) {
+      handleSendMessage(sidebarAction);
+    }
+  }, [sidebarAction]);
 
   const addMessage = (content: string, role: 'user' | 'bot', data?: any) => {
     setMessages((prev) => [
@@ -53,11 +62,6 @@ export function ChatContainer({ language, onLanguageChange }: ChatContainerProps
 
   const handleSendMessage = async (query: string) => {
     if (!query.trim()) return;
-
-    if (query === "Change Language") {
-      onLanguageChange(language === 'en' ? 'am' : 'en');
-      return;
-    }
 
     addMessage(query, 'user');
     setIsTyping(true);
@@ -94,12 +98,12 @@ export function ChatContainer({ language, onLanguageChange }: ChatContainerProps
   };
 
   return (
-    <div className="flex flex-col h-full max-w-2xl mx-auto bg-white">
+    <div className="flex flex-col h-full max-w-4xl mx-auto bg-background/50 border-x shadow-inner">
       <ScrollArea className="flex-1">
         {messages.length === 0 ? (
           <WelcomeOnboarding onAction={handleQuickAction} language={language} />
         ) : (
-          <div className="space-y-6 p-4 pb-24">
+          <div className="space-y-6 p-6 pb-24">
             {messages.map((msg) => (
               <ChatMessage key={msg.id} message={msg} language={language} />
             ))}
@@ -108,7 +112,7 @@ export function ChatContainer({ language, onLanguageChange }: ChatContainerProps
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold shrink-0">
                   N
                 </div>
-                <div className="bg-muted rounded-2xl px-4 py-3 flex gap-1 items-center">
+                <div className="bg-card border rounded-2xl px-4 py-3 flex gap-1 items-center shadow-sm">
                   <span className="typing-dot"></span>
                   <span className="typing-dot"></span>
                   <span className="typing-dot"></span>
@@ -119,7 +123,7 @@ export function ChatContainer({ language, onLanguageChange }: ChatContainerProps
           </div>
         )}
       </ScrollArea>
-      <div className="p-4 bg-white sticky bottom-0 border-t">
+      <div className="p-6 bg-background/80 backdrop-blur-sm sticky bottom-0 border-t">
         <ChatInput onSend={handleSendMessage} disabled={isTyping} language={language} />
       </div>
     </div>

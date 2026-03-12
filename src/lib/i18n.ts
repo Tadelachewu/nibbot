@@ -1,9 +1,10 @@
+
 export type Language = 'en' | 'am';
 
 export const UI_STRINGS = {
   en: {
     welcome: "Welcome to Nib International Bank",
-    chatbot: "Chatbot",
+    chatbot: "NibGenie AI",
     statusOnline: "Online",
     agentName: "NibGenie",
     bankServices: "Bank Services Info",
@@ -19,10 +20,15 @@ export const UI_STRINGS = {
     privacy: "Privacy & Security Disclosure",
     about: "About NibGenie AI",
     prerequisites: "PREREQUISITES",
+    theme: "Theme",
+    light: "Light",
+    dark: "Dark",
+    language: "Language",
+    menu: "Navigation Menu"
   },
   am: {
     welcome: "ወደ ኒብ ኢንተርናሽናል ባንክ እንኳን ደህና መጡ",
-    chatbot: "ቻትቦት",
+    chatbot: "ኒብ ጂኒ AI",
     statusOnline: "ኦንላይን",
     agentName: "ኒብ ጂኒ",
     bankServices: "የባንክ አገልግሎቶች መረጃ",
@@ -38,5 +44,10 @@ export const UI_STRINGS = {
     privacy: "የግል መረጃ እና የደህንነት መግለጫ",
     about: "ስለ ኒብ ጂኒ AI",
     prerequisites: "አስፈላጊ መስፈርቶች",
+    theme: "ገጽታ",
+    light: "ብርሃን",
+    dark: "ጨለማ",
+    language: "ቋንቋ",
+    menu: "የአሰሳ ሜኑ"
   }
 };
