@@ -5,9 +5,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { ChatMessage, MessageType } from '@/components/chat/message-bubble';
 import { ChatInput } from '@/components/chat/chat-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { 
-  retrieveGeneralBankingInfo 
-} from '@/ai/flows/general-banking-info-retrieval';
+import { analyzeBankingQuery } from '@/ai/flows/nib-ai-analysis-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2, ShieldCheck } from 'lucide-react';
@@ -68,7 +66,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     }
   }, [sidebarAction]);
 
-  const addMessage = (content: string, role: 'user' | 'bot', data?: any) => {
+  const addMessage = (content: string, role: 'user' | 'bot', data?: any, reasoning_details?: any) => {
     setMessages((prev) => [
       ...prev,
       {
@@ -76,7 +74,8 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         content,
         role,
         timestamp: new Date(),
-        data
+        data,
+        reasoning_details
       }
     ]);
   };
@@ -144,8 +143,25 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         }
       } 
       else {
-        const response = await retrieveGeneralBankingInfo({ query: queryText, language });
-        addMessage(response, 'bot');
+        // Prepare history for AI Reasoning preservation
+        const history = messages.map(m => ({
+          role: m.role === 'bot' ? 'assistant' : 'user' as any,
+          content: m.content,
+          reasoning_details: m.reasoning_details
+        }));
+
+        const result = await analyzeBankingQuery({ 
+          query: queryText, 
+          history, 
+          language,
+          contextData: {
+            faqs,
+            rates,
+            aboutUs: aboutUs?.content?.[language]
+          }
+        });
+        
+        addMessage(result.content, 'bot', null, result.reasoning_details);
       }
     } catch (error) {
       addMessage("I apologize, I'm experiencing some technical difficulties.", 'bot');
