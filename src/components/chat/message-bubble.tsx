@@ -1,10 +1,10 @@
 "use client";
 
 import { cn } from '@/lib/utils';
-import { MapPin, Clock, ArrowRight, ExternalLink, FileText, CheckCircle2 } from 'lucide-react';
+import { MapPin, Clock, ExternalLink, FileText, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Language, UI_STRINGS } from '@/lib/i18n';
 
 export type MessageType = {
   id: string;
@@ -14,8 +14,14 @@ export type MessageType = {
   data?: any;
 };
 
-export function ChatMessage({ message }: { message: MessageType }) {
+interface ChatMessageProps {
+  message: MessageType;
+  language: Language;
+}
+
+export function ChatMessage({ message, language }: ChatMessageProps) {
   const isBot = message.role === 'bot';
+  const t = UI_STRINGS[language];
 
   return (
     <div className={cn("flex flex-col", isBot ? "items-start" : "items-end")}>
@@ -28,7 +34,7 @@ export function ChatMessage({ message }: { message: MessageType }) {
         <div className="flex flex-col gap-2">
           <div
             className={cn(
-              "px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm",
+              "px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap",
               isBot 
                 ? "bg-card text-foreground rounded-tl-none border" 
                 : "bg-primary text-primary-foreground rounded-tr-none"
@@ -64,9 +70,9 @@ export function ChatMessage({ message }: { message: MessageType }) {
               {/* Application Guidance */}
               {message.data.type === 'guidance' && message.data.prerequisites && (
                 <div className="bg-card border-l-4 border-accent p-4 rounded-r-lg space-y-3 shadow-sm">
-                  <h4 className="font-semibold text-xs flex items-center gap-2 text-primary">
+                  <h4 className="font-semibold text-xs flex items-center gap-2 text-primary uppercase">
                     <FileText className="w-4 h-4" />
-                    PREREQUISITES
+                    {t.prerequisites}
                   </h4>
                   <ul className="space-y-1.5">
                     {message.data.prerequisites.map((item: string, idx: number) => (

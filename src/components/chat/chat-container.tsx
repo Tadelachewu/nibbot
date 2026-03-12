@@ -9,16 +9,19 @@ import {
   retrieveGeneralBankingInfo 
 } from '@/ai/flows/general-banking-info-retrieval';
 import { 
-  branchContactLocator, 
-  BranchContactLocatorOutput 
+  branchContactLocator 
 } from '@/ai/flows/branch-contact-locator-flow';
 import { 
-  getServiceApplicationGuidance,
-  ServiceApplicationGuidanceOutput 
+  getServiceApplicationGuidance 
 } from '@/ai/flows/service-application-guidance';
 import { useToast } from '@/hooks/use-toast';
+import { Language } from '@/lib/i18n';
 
-export function ChatContainer() {
+interface ChatContainerProps {
+  language: Language;
+}
+
+export function ChatContainer({ language }: ChatContainerProps) {
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -56,22 +59,26 @@ export function ChatContainer() {
     try {
       const lowerQuery = query.toLowerCase();
 
-      // Simple heuristic routing for demo purposes
+      // Heuristic routing based on English keywords (even if user asks in Amharic, Genkit handles it)
       if (lowerQuery.includes('branch') || lowerQuery.includes('location') || lowerQuery.includes('address') || lowerQuery.includes('hours')) {
-        const result = await branchContactLocator({ query });
+        const result = await branchContactLocator({ query, language });
         addMessage(result.response, 'bot', { type: 'branch', branches: result.branches });
-      } else if (lowerQuery.includes('apply') || lowerQuery.includes('loan') || lowerQuery.includes('card') || lowerQuery.includes('open account')) {
+      } else if (lowerQuery.includes('apply') || lowerQuery.includes('loan') || lowerQuery.includes('card') || lowerQuery.includes('account')) {
         const serviceType = lowerQuery.includes('loan') ? 'loan' : lowerQuery.includes('card') ? 'credit card' : 'new account';
-        const result = await getServiceApplicationGuidance({ serviceType });
+        const result = await getServiceApplicationGuidance({ serviceType, language });
         addMessage(result.guidance, 'bot', { type: 'guidance', prerequisites: result.prerequisites });
       } else if (lowerQuery.includes('balance') || lowerQuery.includes('transaction') || lowerQuery.includes('history')) {
-        addMessage("To check your balance or transaction history, please log in to our secure Nib Online Portal. For security reasons, I cannot access your personal financial data directly.", 'bot', { 
+        const portalText = language === 'en' 
+          ? "To check your balance or transaction history, please log in to our secure Nib Online Portal. For security reasons, I cannot access your personal financial data directly."
+          : "የሂሳብ ቀሪዎን ወይም የግብይት ታሪክዎን ለመፈተሽ፣ እባክዎ ደህንነቱ የተጠበቀውን የኒብ ኦንላይን ፖርታል ይጠቀሙ። ለደህንነት ሲባል የግል የፋይናንስ መረጃዎን በቀጥታ ማግኘት አልችልም።";
+        
+        addMessage(portalText, 'bot', { 
           type: 'portal', 
           link: 'https://nibbank.com/online-portal',
-          label: 'Visit Secure Portal' 
+          label: language === 'en' ? 'Visit Secure Portal' : 'ፖርታሉን ይጎብኙ' 
         });
       } else {
-        const response = await retrieveGeneralBankingInfo(query);
+        const response = await retrieveGeneralBankingInfo({ query, language });
         addMessage(response, 'bot');
       }
     } catch (error) {
@@ -95,11 +102,11 @@ export function ChatContainer() {
     <div className="flex flex-col h-full max-w-4xl mx-auto border-x bg-background/50">
       <ScrollArea className="flex-1 p-4">
         {messages.length === 0 ? (
-          <WelcomeOnboarding onAction={handleQuickAction} />
+          <WelcomeOnboarding onAction={handleQuickAction} language={language} />
         ) : (
           <div className="space-y-6 pb-20">
             {messages.map((msg) => (
-              <ChatMessage key={msg.id} message={msg} />
+              <ChatMessage key={msg.id} message={msg} language={language} />
             ))}
             {isTyping && (
               <div className="flex items-start gap-3">
@@ -118,7 +125,7 @@ export function ChatContainer() {
         )}
       </ScrollArea>
       <div className="p-4 bg-background border-t">
-        <ChatInput onSend={handleSendMessage} disabled={isTyping} />
+        <ChatInput onSend={handleSendMessage} disabled={isTyping} language={language} />
       </div>
     </div>
   );

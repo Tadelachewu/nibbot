@@ -1,10 +1,6 @@
 'use server';
 /**
  * @fileOverview Provides step-by-step guidance and prerequisites for applying for various bank services.
- *
- * - getServiceApplicationGuidance - A function that retrieves application guidance and prerequisites for a specified banking service.
- * - ServiceApplicationGuidanceInput - The input type for the getServiceApplicationGuidance function.
- * - ServiceApplicationGuidanceOutput - The return type for the getServiceApplicationGuidance function.
  */
 
 import { ai } from '@/ai/genkit';
@@ -16,6 +12,7 @@ const ServiceApplicationGuidanceInputSchema = z.object({
     .describe(
       'The type of banking service the user is interested in (e.g., "loan", "credit card", "new account").'
     ),
+  language: z.string().optional().default('en').describe('The language to respond in.'),
 });
 export type ServiceApplicationGuidanceInput = z.infer<
   typeof ServiceApplicationGuidanceInputSchema
@@ -25,12 +22,12 @@ const ServiceApplicationGuidanceOutputSchema = z.object({
   guidance: z
     .string()
     .describe(
-      'Step-by-step instructions on how to apply for the specified banking service.'
+      'Step-by-step instructions on how to apply for the specified banking service in the requested language.'
     ),
   prerequisites: z
     .array(z.string())
     .describe(
-      'A list of prerequisites or documents required for the application.'
+      'A list of prerequisites or documents required for the application in the requested language.'
     ),
 });
 export type ServiceApplicationGuidanceOutput = z.infer<
@@ -51,11 +48,12 @@ const serviceApplicationGuidancePrompt = ai.definePrompt({
 
 The user is interested in applying for a '{{{serviceType}}}'.
 
-Please provide:
-1.  Clear, concise step-by-step instructions for applying for a {{{serviceType}}}.
-2.  A detailed list of all necessary documents, eligibility criteria, or any other prerequisites a customer needs to fulfill before or during the application process.
+IMPORTANT: You MUST provide 'guidance' and 'prerequisites' in the language requested.
+If language is "am", respond in Amharic (አማርኛ).
+If language is "en", respond in English.
 
-Ensure the response is structured as a JSON object with 'guidance' containing the step-by-step instructions as a single string, and 'prerequisites' containing a list of individual prerequisite items as strings.`,
+User Input: {{{serviceType}}}
+Requested Language: {{{language}}}`,
 });
 
 const serviceApplicationGuidanceFlow = ai.defineFlow(

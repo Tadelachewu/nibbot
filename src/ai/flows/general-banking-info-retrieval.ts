@@ -1,18 +1,15 @@
 'use server';
 /**
  * @fileOverview A Genkit flow to retrieve general banking information.
- *
- * - retrieveGeneralBankingInfo - A function that handles the retrieval of general banking information.
- * - GeneralBankingInfoRetrievalInput - The input type for the retrieveGeneralBankingInfo function.
- * - GeneralBankingInfoRetrievalOutput - The return type for the retrieveGeneralBankingInfo function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const GeneralBankingInfoRetrievalInputSchema = z
-  .string()
-  .describe('The user\'s banking question.');
+const GeneralBankingInfoRetrievalInputSchema = z.object({
+  query: z.string().describe('The user\'s banking question.'),
+  language: z.string().optional().default('en').describe('The language to respond in (e.g., "en" for English, "am" for Amharic).'),
+});
 export type GeneralBankingInfoRetrievalInput = z.infer<
   typeof GeneralBankingInfoRetrievalInputSchema
 >;
@@ -38,9 +35,13 @@ const prompt = ai.definePrompt({
     `You are NibGenie AI, a friendly and helpful banking chatbot for Nib International Bank.
 Your goal is to provide accurate, concise, and easy-to-understand answers to common banking questions.
 Focus on topics like account types, available services, branch hours, and basic financial advice.
-If you cannot answer a question accurately, state that you cannot provide an answer and suggest contacting a human agent.
 
-User's Question: {{{input}}}`,
+IMPORTANT: You MUST respond in the language requested. 
+If language is "am", respond in Amharic (አማርኛ).
+If language is "en", respond in English.
+
+User's Question: {{{query}}}
+Requested Language: {{{language}}}`,
 });
 
 const generalBankingInfoRetrievalFlow = ai.defineFlow(

@@ -4,14 +4,17 @@ import { useState, KeyboardEvent } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Language, UI_STRINGS } from '@/lib/i18n';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
   disabled?: boolean;
+  language: Language;
 }
 
-export function ChatInput({ onSend, disabled }: ChatInputProps) {
+export function ChatInput({ onSend, disabled, language }: ChatInputProps) {
   const [input, setInput] = useState('');
+  const t = UI_STRINGS[language];
 
   const handleSend = () => {
     if (input.trim() && !disabled) {
@@ -33,7 +36,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Type your message here..."
+        placeholder={t.placeholder}
         className="min-h-[48px] max-h-32 bg-secondary/30 resize-none border-none focus-visible:ring-1 focus-visible:ring-primary/20"
         rows={1}
         disabled={disabled}

@@ -1,34 +1,37 @@
 "use client";
 
-import { Info, MapPin, CreditCard, Landmark, ArrowRight, ShieldCheck } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Info, MapPin, CreditCard, Landmark, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Language, UI_STRINGS } from '@/lib/i18n';
 
 interface WelcomeOnboardingProps {
   onAction: (action: string) => void;
+  language: Language;
 }
 
-export function WelcomeOnboarding({ onAction }: WelcomeOnboardingProps) {
+export function WelcomeOnboarding({ onAction, language }: WelcomeOnboardingProps) {
+  const t = UI_STRINGS[language];
+  
   const quickActions = [
     {
       icon: <MapPin className="w-4 h-4" />,
-      label: "Find nearest branch",
-      query: "Where is the nearest branch and what are the hours?"
+      label: t.findBranch,
+      query: t.findBranchQuery
     },
     {
       icon: <Landmark className="w-4 h-4" />,
-      label: "Open new account",
-      query: "What are the requirements to open a new account?"
+      label: t.openAccount,
+      query: t.openAccountQuery
     },
     {
       icon: <CreditCard className="w-4 h-4" />,
-      label: "Apply for a loan",
-      query: "Tell me the steps to apply for a personal loan."
+      label: t.applyLoan,
+      query: t.applyLoanQuery
     },
     {
       icon: <Info className="w-4 h-4" />,
-      label: "Check balance",
-      query: "How do I check my account balance?"
+      label: t.checkBalance,
+      query: t.checkBalanceQuery
     }
   ];
 
@@ -39,9 +42,9 @@ export function WelcomeOnboarding({ onAction }: WelcomeOnboardingProps) {
           N
         </div>
         <div className="space-y-2">
-          <h2 className="text-3xl font-headline font-bold text-primary tracking-tight">Welcome to NibGenie AI</h2>
+          <h2 className="text-3xl font-headline font-bold text-primary tracking-tight">{t.welcome}</h2>
           <p className="text-muted-foreground text-base leading-relaxed">
-            I'm your 24/7 intelligent banking assistant at Nib International Bank. How can I help you today?
+            {t.subWelcome}
           </p>
         </div>
       </div>
@@ -65,10 +68,10 @@ export function WelcomeOnboarding({ onAction }: WelcomeOnboardingProps) {
       <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase tracking-widest pt-4">
         <div className="flex items-center gap-1">
           <ShieldCheck className="w-3 h-3" />
-          Secure & Encrypted
+          {t.secure}
         </div>
         <div className="w-1 h-1 bg-muted-foreground/30 rounded-full" />
-        <div>Powered by GenAI</div>
+        <div>{t.powered}</div>
       </div>
     </div>
   );

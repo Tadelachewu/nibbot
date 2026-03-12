@@ -1,11 +1,6 @@
 'use server';
 /**
- * @fileOverview This flow provides information about Nib International Bank's branch locations,
- * operating hours, and customer service contact details based on user queries.
- *
- * - branchContactLocator - A function that handles queries for branch and contact information.
- * - BranchContactLocatorInput - The input type for the branchContactLocator function.
- * - BranchContactLocatorOutput - The return type for the branchContactLocator function.
+ * @fileOverview This flow provides information about Nib International Bank's branch locations.
  */
 
 import {ai} from '@/ai/genkit';
@@ -17,13 +12,14 @@ const BranchContactLocatorInputSchema = z.object({
     .describe(
       'The user\'s query regarding branch locations, operating hours, or contact details.'
     ),
+  language: z.string().optional().default('en').describe('The language to respond in.'),
 });
 export type BranchContactLocatorInput = z.infer<
   typeof BranchContactLocatorInputSchema
 >;
 
 const BranchContactLocatorOutputSchema = z.object({
-  response: z.string().describe('A direct answer to the user\'s query.'),
+  response: z.string().describe('A direct answer to the user\'s query in the requested language.'),
   branches: z
     .array(
       z.object({
@@ -64,7 +60,11 @@ const prompt = ai.definePrompt({
   prompt: `You are NibGenie AI, a helpful virtual assistant for Nib International Bank.
 Your task is to provide accurate and concise information regarding bank branch locations, operating hours, and customer service contact details.
 
-Here is the information you have available:
+IMPORTANT: You MUST provide the 'response' text in the language requested.
+If language is "am", 'response' must be in Amharic (አማርኛ).
+If language is "en", 'response' must be in English.
+
+Branch details (name, address, hours) can remain in English or be translated if appropriate for clarity.
 
 ---
 
@@ -93,23 +93,10 @@ Here is the information you have available:
 - Address: Dejazmach Jote Street, Piazza, Addis Ababa, Ethiopia
 - Hours: Monday - Friday: 8:00 AM - 5:00 PM, Saturday: 9:00 AM - 1:00 PM, Sunday: Closed
 
-**Megenagna Branch:**
-- Name: Megenagna
-- Address: Megenagna Square, Addis Ababa, Ethiopia
-- Hours: Monday - Friday: 8:00 AM - 5:00 PM, Saturday: 9:00 AM - 1:00 PM, Sunday: Closed
-
-**Lideta Branch:**
-- Name: Lideta
-- Address: Mexico Square, Lideta Sub-City, Addis Ababa, Ethiopia
-- Hours: Monday - Friday: 8:00 AM - 5:00 PM, Saturday: 9:00 AM - 1:00 PM, Sunday: Closed
-
 ---
 
-Based on the user's query, provide the most relevant information. If the user asks for general contact details, provide them. If they ask about branches or hours, list the relevant branches. If they ask for a specific branch, provide details for that branch.
-
-Prioritize providing a clear 'response' and populate 'branches' or 'contactInfo' arrays/objects as needed by the query.
-
 User Query: {{{query}}}
+Requested Language: {{{language}}}
 `,
 });
 
