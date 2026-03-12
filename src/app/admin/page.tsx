@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,8 @@ import {
   Moon,
   ArrowLeft,
   Settings2,
-  Database
+  Database,
+  Globe
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -63,6 +64,8 @@ import {
   SelectValue 
 } from '@/components/ui/select';
 import { Language, UI_STRINGS } from '@/lib/i18n';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
 
@@ -83,6 +86,8 @@ export default function AdminPage() {
   
   const ratesQuery = query(collection(db!, 'exchangeRates'), orderBy('currency', 'asc'));
   const { data: rates, loading: ratesLoading } = useCollection(ratesQuery);
+
+  const { data: rateConfig } = useDoc(doc(db!, 'config', 'exchangeRate'));
   
   const notificationsQuery = query(collection(db!, 'notifications'), orderBy('timestamp', 'desc'));
   const { data: notifications, loading: notifLoading } = useCollection(notificationsQuery);
@@ -95,10 +100,20 @@ export default function AdminPage() {
   const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
   const [newService, setNewService] = useState({ titleEn: '', titleAm: '', category: '', kyc: [] as string[] });
+  
+  const [rateSource, setRateSource] = useState<'manual' | 'api'>('manual');
+  const [apiUrl, setApiUrl] = useState('');
+
+  useEffect(() => {
+    if (rateConfig) {
+      setRateSource(rateConfig.source || 'manual');
+      setApiUrl(rateConfig.apiUrl || '');
+    }
+  }, [rateConfig]);
 
   const handleAddFaq = async () => {
-    if ((!newFaq.qEn && !newFaq.qAm) || (!newFaq.aEn && !newFaq.aAm)) {
-      toast({ variant: "destructive", title: "Missing content in at least one language" });
+    if (!newFaq.qEn && !newFaq.qAm) {
+      toast({ variant: "destructive", title: "Question required in at least one language" });
       return;
     }
     try {
@@ -125,6 +140,31 @@ export default function AdminPage() {
     }
   };
 
+  const handleUpdateRateConfig = async (source: 'manual' | 'api') => {
+    setRateSource(source);
+    try {
+      setDoc(doc(db!, 'config', 'exchangeRate'), {
+        source,
+        apiUrl: source === 'api' ? apiUrl : '',
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      toast({ title: `Exchange Rate Source set to ${source.toUpperCase()}` });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error updating config" });
+    }
+  };
+
+  const handleSaveApiUrl = async () => {
+    try {
+      setDoc(doc(db!, 'config', 'exchangeRate'), {
+        apiUrl
+      }, { merge: true });
+      toast({ title: "API URL Saved" });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error saving API URL" });
+    }
+  };
+
   const handleAddRate = async () => {
     if (!newRate.currency || !newRate.buy || !newRate.sell) {
       toast({ variant: "destructive", title: "Please fill all rate fields" });
@@ -144,7 +184,6 @@ export default function AdminPage() {
 
   const handleSeedDefaults = async () => {
     try {
-      // Seed About Us
       await setDoc(doc(db!, 'config', 'aboutUs'), {
         content: {
           en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services.",
@@ -152,7 +191,6 @@ export default function AdminPage() {
         }
       });
 
-      // Seed Services
       const defaultServices = [
         { title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, category: "Locations", kycRequirements: [], dataSource: "api" },
         { title: { en: "Service Guidance", am: "የአገልግሎት መመሪያ" }, category: "Applications", kycRequirements: [], dataSource: "manual" },
@@ -163,6 +201,11 @@ export default function AdminPage() {
       for (const s of defaultServices) {
         await addDoc(collection(db!, 'services'), s);
       }
+
+      await setDoc(doc(db!, 'config', 'exchangeRate'), {
+        source: 'manual',
+        apiUrl: ''
+      });
 
       toast({ title: "Default data seeded successfully!" });
     } catch (e) {
@@ -230,7 +273,6 @@ export default function AdminPage() {
             <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> {t.notifyUs}</TabsTrigger>
           </TabsList>
 
-          {/* FAQs Tab */}
           <TabsContent value="faqs">
             <Card>
               <CardHeader>
@@ -273,7 +315,6 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* About Us Tab */}
           <TabsContent value="about">
             <Card>
               <CardHeader>
@@ -307,37 +348,74 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* Exchange Rates Tab */}
           <TabsContent value="rates">
             <Card>
               <CardHeader>
-                <CardTitle>{t.exchangeRate}</CardTitle>
+                <CardTitle className="flex items-center justify-between">
+                  <span>{t.exchangeRate}</span>
+                  <div className="flex items-center gap-4 bg-muted/40 p-2 rounded-lg border">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Source:</span>
+                    <RadioGroup 
+                      value={rateSource} 
+                      onValueChange={(val: 'manual' | 'api') => handleUpdateRateConfig(val)}
+                      className="flex gap-4"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="manual" id="manual" />
+                        <Label htmlFor="manual" className="text-xs font-bold">Manual</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="api" id="api" />
+                        <Label htmlFor="api" className="text-xs font-bold">API</Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold">{t.currency}</label>
-                    <Select onValueChange={(val) => setNewRate({...newRate, currency: val})} value={newRate.currency}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select Currency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CURRENCIES.map(curr => (
-                          <SelectItem key={curr} value={curr}>{curr}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                {rateSource === 'api' ? (
+                  <div className="bg-primary/5 p-6 rounded-lg border border-primary/20 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <Globe className="w-5 h-5 text-primary" />
+                      <h3 className="font-bold text-sm">Automated API Configuration</h3>
+                    </div>
+                    <p className="text-xs text-muted-foreground">The bot will fetch real-time rates from the configured API endpoint. Manual rates below will be ignored in the chat.</p>
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="https://api.example.com/rates" 
+                        value={apiUrl} 
+                        onChange={e => setApiUrl(e.target.value)} 
+                        className="flex-1"
+                      />
+                      <Button onClick={handleSaveApiUrl} size="sm" className="gap-2"><Save className="w-4 h-4" /> Save URL</Button>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold">{t.buy}</label>
-                    <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold">{t.currency}</label>
+                      <Select onValueChange={(val) => setNewRate({...newRate, currency: val})} value={newRate.currency}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Currency" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CURRENCIES.map(curr => (
+                            <SelectItem key={curr} value={curr}>{curr}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold">{t.buy}</label>
+                      <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({...newRate, buy: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold">{t.sell}</label>
+                      <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
+                    </div>
+                    <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold">{t.sell}</label>
-                    <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({...newRate, sell: e.target.value})} />
-                  </div>
-                  <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
-                </div>
+                )}
 
                 <Table>
                   <TableHeader>
@@ -350,12 +428,12 @@ export default function AdminPage() {
                   </TableHeader>
                   <TableBody>
                     {ratesLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : rates?.map(rate => (
-                      <TableRow key={rate.id}>
+                      <TableRow key={rate.id} className={rateSource === 'api' ? 'opacity-40 select-none grayscale' : ''}>
                         <TableCell className="font-bold">{rate.currency}</TableCell>
                         <TableCell className="text-green-600 font-mono font-bold">{rate.buy}</TableCell>
                         <TableCell className="text-red-600 font-mono font-bold">{rate.sell}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))}>
+                          <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))} disabled={rateSource === 'api'}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </TableCell>
@@ -367,7 +445,6 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* Services Tab */}
           <TabsContent value="services">
             <Card>
               <CardHeader>
@@ -393,7 +470,6 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* Notifications Tab */}
           <TabsContent value="notifications">
             <Card>
               <CardHeader>

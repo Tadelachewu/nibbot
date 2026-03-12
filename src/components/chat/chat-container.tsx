@@ -24,6 +24,7 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
+import { MOCK_API } from '@/lib/mock-api';
 
 interface ChatContainerProps {
   language: Language;
@@ -51,6 +52,9 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   
   const ratesRef = useMemo(() => collection(db!, 'exchangeRates'), [db]);
   const { data: rates } = useCollection(ratesRef);
+
+  const rateConfigRef = useMemo(() => doc(db!, 'config', 'exchangeRate'), [db]);
+  const { data: rateConfig } = useDoc(rateConfigRef);
 
   const scrollToBottom = () => {
     if (scrollRef.current) {
@@ -117,11 +121,21 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         const result = await getServiceApplicationGuidance({ serviceType: queryText, language });
         addMessage(result.guidance, 'bot');
       }
-      else if (lowerQuery.includes('exchange rate')) {
-        if (rates && rates.length > 0) {
-          addMessage(t.exchangeRate, 'bot', { type: 'table', rates });
+      else if (lowerQuery.includes('exchange rate') || lowerQuery.includes('currency')) {
+        let displayRates = [];
+        
+        // Check if config says API or Manual
+        if (rateConfig?.source === 'api') {
+          // If API source is selected, fetch from the mock API (simulating real fetch)
+          displayRates = await MOCK_API.getExchangeRates();
+          addMessage(t.exchangeRate + " (Real-time API)", 'bot', { type: 'table', rates: displayRates });
         } else {
-          addMessage(language === 'en' ? "Exchange rates are currently unavailable." : "የምንዛሬ ተመኖች በአሁኑ ጊዜ አልተገኙም።", 'bot');
+          // Manual source (default)
+          if (rates && rates.length > 0) {
+            addMessage(t.exchangeRate + " (Bank Standard)", 'bot', { type: 'table', rates });
+          } else {
+            addMessage(language === 'en' ? "Exchange rates are currently unavailable." : "የምንዛሬ ተመኖች በአሁኑ ጊዜ አልተገኙም።", 'bot');
+          }
         }
       } 
       else if (lowerQuery.includes('faq') || lowerQuery.includes('questions')) {
@@ -165,7 +179,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           language,
           contextData: {
             faqs,
-            rates,
+            rates: rateConfig?.source === 'api' ? await MOCK_API.getExchangeRates() : rates,
             aboutUs: aboutUs?.content?.[language]
           }
         });

@@ -69,6 +69,14 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       }
     },
+    "ExchangeRateConfig": {
+      "title": "Exchange Rate Config",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "enum": ["manual", "api"] },
+        "apiUrl": { "type": "string" }
+      }
+    },
     "Notification": {
       "title": "Notification",
       "description": "User feedback or report",
@@ -110,6 +118,10 @@
     "/exchangeRates/{rateId}": {
       "schema": "ExchangeRate",
       "description": "Collection of exchange rates"
+    },
+    "/config/exchangeRate": {
+      "schema": "ExchangeRateConfig",
+      "description": "Configuration for exchange rate data source"
     },
     "/notifications/{notificationId}": {
       "schema": "Notification",
