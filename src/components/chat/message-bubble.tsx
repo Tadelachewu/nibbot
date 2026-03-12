@@ -1,10 +1,26 @@
+
 "use client";
 
 import { cn } from '@/lib/utils';
-import { MapPin, Clock, ExternalLink, FileText, CheckCircle2 } from 'lucide-react';
+import { MapPin, Clock, ExternalLink, FileText, CheckCircle2, ChevronDown, ChevronUp, Table as TableIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Language, UI_STRINGS } from '@/lib/i18n';
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { useState } from 'react';
 
 export type MessageType = {
   id: string;
@@ -45,7 +61,53 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
           
           {/* Enhanced Content for Bot Responses */}
           {isBot && message.data && (
-            <div className="mt-2 space-y-3">
+            <div className="mt-2 space-y-3 w-full">
+              {/* Table rendering (e.g., Exchange Rates) */}
+              {message.data.type === 'table' && message.data.rates && (
+                <Card className="overflow-hidden border-accent/20">
+                  <div className="bg-primary/5 p-2 flex items-center gap-2 border-b text-[10px] font-bold text-primary uppercase tracking-tighter">
+                    <TableIcon className="w-3 h-3" />
+                    {t.exchangeRate}
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent bg-muted/20">
+                        <TableHead className="h-8 text-[10px] font-bold">CUR</TableHead>
+                        <TableHead className="h-8 text-[10px] font-bold">BUY</TableHead>
+                        <TableHead className="h-8 text-[10px] font-bold">SELL</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {message.data.rates.map((rate: any, idx: number) => (
+                        <TableRow key={idx} className="h-8">
+                          <TableCell className="py-1 text-[10px] font-medium">{rate.currency}</TableCell>
+                          <TableCell className="py-1 text-[10px] font-mono text-green-600">{rate.buy}</TableCell>
+                          <TableCell className="py-1 text-[10px] font-mono text-red-600">{rate.sell}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Card>
+              )}
+
+              {/* FAQ Accordion rendering */}
+              {message.data.type === 'faq' && message.data.faqs && (
+                <Card className="border-accent/20">
+                  <Accordion type="single" collapsible className="w-full">
+                    {message.data.faqs.map((faq: any, idx: number) => (
+                      <AccordionItem key={idx} value={`item-${idx}`} className="border-b last:border-0 px-3">
+                        <AccordionTrigger className="text-[11px] py-3 font-semibold text-primary hover:no-underline text-left">
+                          {faq.question[language]}
+                        </AccordionTrigger>
+                        <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed">
+                          {faq.answer[language]}
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </Card>
+              )}
+
               {/* Branch Information */}
               {message.data.type === 'branch' && message.data.branches && (
                 <div className="grid gap-2 sm:grid-cols-2">

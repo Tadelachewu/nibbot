@@ -11,6 +11,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2, ShieldCheck } from 'lucide-react';
+import { MOCK_API } from '@/lib/mock-api';
 
 interface ChatContainerProps {
   language: Language;
@@ -58,28 +59,46 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   const handleSendMessage = async (query: string) => {
     if (!query.trim()) return;
 
+    // Avoid double-processing if the query is the same as the last sidebar action
+    // but check if it's actually coming from input
     addMessage(query, 'user');
     setIsTyping(true);
 
     try {
       const lowerQuery = query.toLowerCase();
       
-      if (lowerQuery.includes('account') || lowerQuery.includes('balance') || lowerQuery.includes('transaction')) {
+      // Handle Mock "API" flows
+      if (lowerQuery.includes('exchange rate')) {
+        const rates = await MOCK_API.getExchangeRates();
+        addMessage(t.exchangeRate, 'bot', { type: 'table', rates });
+      } 
+      else if (lowerQuery.includes('faq') || lowerQuery.includes('questions')) {
+        const faqs = await MOCK_API.getFAQs();
+        addMessage(t.faqs, 'bot', { type: 'faq', faqs });
+      } 
+      else if (lowerQuery.includes('about nib') || lowerQuery.includes('about us')) {
+        const about = await MOCK_API.getAboutUs(language);
+        addMessage(about, 'bot');
+      }
+      // Handle KYC Flows (Mocked for Demo)
+      else if (lowerQuery.includes('account') || lowerQuery.includes('balance') || lowerQuery.includes('transaction')) {
         if (!currentKycStep) {
-          addMessage("To access your account information, I need to verify your identity. Please enter your Account Number:", 'bot');
+          addMessage(language === 'en' ? "To access your account information, I need to verify your identity. Please enter your Account Number:" : "የሂሳብዎን መረጃ ለማግኘት እባክዎን የሂሳብ ቁጥርዎን ያስገቡ፡", 'bot');
           setCurrentKycStep('account');
         } else if (currentKycStep === 'account') {
-          addMessage("Thank you. Now, please enter your secret PIN:", 'bot');
+          addMessage(language === 'en' ? "Thank you. Now, please enter your secret PIN:" : "አመሰግናለሁ። አሁን እባክዎን ሚስጥራዊ የፒን ቁጥርዎን ያስገቡ፡", 'bot');
           setCurrentKycStep('pin');
         } else if (currentKycStep === 'pin') {
-          addMessage("Identity verified! Here is your latest transaction summary:", 'bot', {
+          addMessage(language === 'en' ? "Identity verified! Here is your latest transaction summary:" : "ማንነትዎ ተረጋግጧል! የቅርብ ጊዜ የሂሳብ እንቅስቃሴዎ እነሆ፡", 'bot', {
             type: 'portal',
-            label: "View Statement",
+            label: language === 'en' ? "View Statement" : "ዝርዝር መግለጫ ይመልከቱ",
             link: "#"
           });
           setCurrentKycStep(null);
         }
-      } else {
+      } 
+      // General Fallback to AI
+      else {
         const response = await retrieveGeneralBankingInfo({ query, language });
         addMessage(response, 'bot');
       }
