@@ -45,7 +45,9 @@ import {
   Languages, 
   Sun, 
   Moon,
-  ArrowLeft
+  ArrowLeft,
+  Settings2,
+  Database
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -53,7 +55,16 @@ import {
   DropdownMenuItem, 
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
 import { Language, UI_STRINGS } from '@/lib/i18n';
+
+const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
 
 export default function AdminPage() {
   const db = useFirestore();
@@ -70,20 +81,28 @@ export default function AdminPage() {
   
   const { data: aboutUs, loading: aboutLoading } = useDoc(doc(db!, 'config', 'aboutUs'));
   
-  const ratesQuery = collection(db!, 'exchangeRates');
+  const ratesQuery = query(collection(db!, 'exchangeRates'), orderBy('currency', 'asc'));
   const { data: rates, loading: ratesLoading } = useCollection(ratesQuery);
   
   const notificationsQuery = query(collection(db!, 'notifications'), orderBy('timestamp', 'desc'));
   const { data: notifications, loading: notifLoading } = useCollection(notificationsQuery);
 
+  const servicesQuery = query(collection(db!, 'services'), orderBy('category', 'asc'));
+  const { data: services, loading: servicesLoading } = useCollection(servicesQuery);
+
   // Form States
   const [newFaq, setNewFaq] = useState({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
   const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
+  const [newService, setNewService] = useState({ titleEn: '', titleAm: '', category: '', kyc: [] as string[] });
 
   const handleAddFaq = async () => {
+    if ((!newFaq.qEn && !newFaq.qAm) || (!newFaq.aEn && !newFaq.aAm)) {
+      toast({ variant: "destructive", title: "Missing content in at least one language" });
+      return;
+    }
     try {
-      await addDoc(collection(db!, 'faqs'), {
+      addDoc(collection(db!, 'faqs'), {
         question: { en: newFaq.qEn, am: newFaq.qAm },
         answer: { en: newFaq.aEn, am: newFaq.aAm },
         order: Number(newFaq.order)
@@ -95,14 +114,10 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteFaq = async (id: string) => {
-    await deleteDoc(doc(db!, 'faqs', id));
-  };
-
   const handleUpdateAbout = async () => {
     try {
-      await setDoc(doc(db!, 'config', 'aboutUs'), {
-        content: { en: editingAbout.en, am: editingAbout.am }
+      setDoc(doc(db!, 'config', 'aboutUs'), {
+        content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
       }, { merge: true });
       toast({ title: "About Us Updated" });
     } catch (e) {
@@ -111,8 +126,12 @@ export default function AdminPage() {
   };
 
   const handleAddRate = async () => {
+    if (!newRate.currency || !newRate.buy || !newRate.sell) {
+      toast({ variant: "destructive", title: "Please fill all rate fields" });
+      return;
+    }
     try {
-      await addDoc(collection(db!, 'exchangeRates'), {
+      addDoc(collection(db!, 'exchangeRates'), {
         ...newRate,
         updatedAt: serverTimestamp()
       });
@@ -123,20 +142,50 @@ export default function AdminPage() {
     }
   };
 
+  const handleSeedDefaults = async () => {
+    try {
+      // Seed About Us
+      await setDoc(doc(db!, 'config', 'aboutUs'), {
+        content: {
+          en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services.",
+          am: "ኒብ ኢንተርናሽናል ባንክ (ኒብ) ግንቦት 18 ቀን 1991 ዓ.ም. ተመሠረተ። ባንኩ ዘመናዊ የባንክ አገልግሎቶችን ለደንበኞቹ በማቅረብ ላይ ይገኛል።"
+        }
+      });
+
+      // Seed Services
+      const defaultServices = [
+        { title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, category: "Locations", kycRequirements: [], dataSource: "api" },
+        { title: { en: "Service Guidance", am: "የአገልግሎት መመሪያ" }, category: "Applications", kycRequirements: [], dataSource: "manual" },
+        { title: { en: "Exchange Rates", am: "የምንዛሬ ተመን" }, category: "Banking", kycRequirements: [], dataSource: "api" },
+        { title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, category: "Accounts", kycRequirements: ["account", "pin"], dataSource: "api" }
+      ];
+
+      for (const s of defaultServices) {
+        await addDoc(collection(db!, 'services'), s);
+      }
+
+      toast({ title: "Default data seeded successfully!" });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error seeding data" });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Admin Header */}
       <header className="h-16 border-b bg-background/95 backdrop-blur sticky top-0 z-40 px-8 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-sm">
             N
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-primary">{t.adminDashboard}</h1>
-          </div>
+          <h1 className="text-xl font-bold text-primary">{t.adminDashboard}</h1>
         </div>
 
         <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" onClick={handleSeedDefaults} className="gap-2">
+            <Database className="w-4 h-4" />
+            Seed Defaults
+          </Button>
+
           <Button variant="ghost" size="sm" asChild className="gap-2">
             <a href="/">
               <ArrowLeft className="w-4 h-4" />
@@ -172,19 +221,16 @@ export default function AdminPage() {
       </header>
 
       <main className="container mx-auto p-8 max-w-6xl">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-foreground">{t.adminDashboard}</h2>
-          <p className="text-muted-foreground">{t.manageBotContent}</p>
-        </div>
-
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 h-12">
+          <TabsList className="grid w-full grid-cols-5 h-12">
             <TabsTrigger value="faqs" className="gap-2"><MessageSquare className="w-4 h-4" /> {t.faqs}</TabsTrigger>
             <TabsTrigger value="about" className="gap-2"><Info className="w-4 h-4" /> {t.aboutUs}</TabsTrigger>
             <TabsTrigger value="rates" className="gap-2"><RefreshCcw className="w-4 h-4" /> {t.exchangeRate}</TabsTrigger>
+            <TabsTrigger value="services" className="gap-2"><Settings2 className="w-4 h-4" /> {t.bankServices}</TabsTrigger>
             <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> {t.notifyUs}</TabsTrigger>
           </TabsList>
 
+          {/* FAQs Tab */}
           <TabsContent value="faqs">
             <Card>
               <CardHeader>
@@ -216,10 +262,10 @@ export default function AdminPage() {
                   {faqsLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : faqs?.map(faq => (
                     <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
                       <div>
-                        <p className="font-semibold text-sm">{faq.question?.[adminLanguage]}</p>
-                        <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100)}...</p>
+                        <p className="font-semibold text-sm">{faq.question?.[adminLanguage] || faq.question?.['en']}</p>
+                        <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100) || faq.answer?.['en']?.substring(0, 100)}...</p>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteFaq(faq.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
                   ))}
                 </div>
@@ -227,6 +273,7 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
+          {/* About Us Tab */}
           <TabsContent value="about">
             <Card>
               <CardHeader>
@@ -239,8 +286,8 @@ export default function AdminPage() {
                     {t.english} {t.content}
                   </label>
                   <Textarea 
-                    className="min-h-[200px]" 
-                    defaultValue={aboutUs?.content?.en} 
+                    className="min-h-[150px]" 
+                    placeholder={aboutUs?.content?.en || "Enter English content..."}
                     onChange={e => setEditingAbout({...editingAbout, en: e.target.value})} 
                   />
                 </div>
@@ -250,8 +297,8 @@ export default function AdminPage() {
                     {t.amharic} {t.content}
                   </label>
                   <Textarea 
-                    className="min-h-[200px]" 
-                    defaultValue={aboutUs?.content?.am} 
+                    className="min-h-[150px]" 
+                    placeholder={aboutUs?.content?.am || "Enter Amharic content..."}
                     onChange={e => setEditingAbout({...editingAbout, am: e.target.value})} 
                   />
                 </div>
@@ -260,6 +307,7 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
+          {/* Exchange Rates Tab */}
           <TabsContent value="rates">
             <Card>
               <CardHeader>
@@ -269,7 +317,16 @@ export default function AdminPage() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
                   <div className="space-y-2">
                     <label className="text-xs font-bold">{t.currency}</label>
-                    <Input placeholder="e.g. USD" value={newRate.currency} onChange={e => setNewRate({...newRate, currency: e.target.value})} />
+                    <Select onValueChange={(val) => setNewRate({...newRate, currency: val})} value={newRate.currency}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CURRENCIES.map(curr => (
+                          <SelectItem key={curr} value={curr}>{curr}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold">{t.buy}</label>
@@ -310,6 +367,33 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
+          {/* Services Tab */}
+          <TabsContent value="services">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.bankServices}</CardTitle>
+                <CardDescription>Manage banking categories and sub-services</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  {servicesLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : services?.map(service => (
+                    <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
+                      <div>
+                        <Badge variant="outline" className="mb-1">{service.category}</Badge>
+                        <p className="font-semibold text-sm">{service.title?.[adminLanguage] || service.title?.['en']}</p>
+                        <div className="flex gap-1 mt-1">
+                          {service.kycRequirements?.map((k: string) => <Badge key={k} className="text-[9px] h-4">{k}</Badge>)}
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Notifications Tab */}
           <TabsContent value="notifications">
             <Card>
               <CardHeader>

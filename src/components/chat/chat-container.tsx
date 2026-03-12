@@ -6,6 +6,8 @@ import { ChatMessage, MessageType } from '@/components/chat/message-bubble';
 import { ChatInput } from '@/components/chat/chat-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { analyzeBankingQuery } from '@/ai/flows/nib-ai-analysis-flow';
+import { branchContactLocator } from '@/ai/flows/branch-contact-locator-flow';
+import { getServiceApplicationGuidance } from '@/ai/flows/service-application-guidance';
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2, ShieldCheck } from 'lucide-react';
@@ -107,6 +109,14 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         addMessage(language === 'en' ? "Please type the message or issue you want to report to the bank:" : "እባክዎን ለባንኩ ማሳወቅ የሚፈልጉትን መልዕክት ወይም ቅሬታ ይጻፉ፡", 'bot');
         setNotificationState(true);
       }
+      else if (lowerQuery.includes('branch') || lowerQuery.includes('location')) {
+        const result = await branchContactLocator({ query: queryText, language });
+        addMessage(result.response, 'bot');
+      }
+      else if (lowerQuery.includes('guidance') || lowerQuery.includes('guideline')) {
+        const result = await getServiceApplicationGuidance({ serviceType: queryText, language });
+        addMessage(result.guidance, 'bot');
+      }
       else if (lowerQuery.includes('exchange rate')) {
         if (rates && rates.length > 0) {
           addMessage(t.exchangeRate, 'bot', { type: 'table', rates });
@@ -143,7 +153,6 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         }
       } 
       else {
-        // Prepare history for AI Reasoning preservation
         const history = messages.map(m => ({
           role: m.role === 'bot' ? 'assistant' : 'user' as any,
           content: m.content,
