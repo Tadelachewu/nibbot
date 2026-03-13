@@ -38,12 +38,17 @@ import {
   AlertTriangle,
   MessageCircleQuestion,
   CheckCircle,
-  Mail
+  Mail,
+  Database,
+  Globe,
+  Code
 } from 'lucide-react';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { localStore } from '@/lib/localStore';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
 const SERVICE_CATEGORIES = ["Bank Service Info", "Self Service"];
@@ -65,6 +70,7 @@ export default function AdminPage() {
   const [knownKycSteps, setKnownKycSteps] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifyConfig, setNotifyConfig] = useState<any>(null);
+  const [rateConfig, setRateConfig] = useState<any>({ source: 'manual' });
 
   // Form States
   const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0, serviceId: 'general' });
@@ -81,6 +87,7 @@ export default function AdminPage() {
     apiUrl: ''
   });
   const [newReportType, setNewReportType] = useState('');
+  const [apiPreview, setApiPreview] = useState<any>(null);
 
   // User FAQ Response State
   const [answeringQuestion, setAnsweringQuestion] = useState<any | null>(null);
@@ -95,6 +102,7 @@ export default function AdminPage() {
     const kycData = localStore.getKnownKycSteps();
     const notifsData = localStore.getNotifications();
     const configData = localStore.getNotifyConfig();
+    const rateConfData = localStore.getRateConfig();
 
     setFaqs(faqsData);
     setAboutUs(aboutData);
@@ -103,6 +111,7 @@ export default function AdminPage() {
     setKnownKycSteps(kycData);
     setNotifications(notifsData);
     setNotifyConfig(configData);
+    setRateConfig(rateConfData);
 
     if (aboutData?.content?.en) {
       setEditingAbout({ en: aboutData.content.en });
@@ -164,6 +173,26 @@ export default function AdminPage() {
     setRates(localStore.getRates());
     setNewRate({ currency: '', buy: '', sell: '' });
     toast({ title: "Rate Added" });
+  };
+
+  const handleSaveRateConfig = () => {
+    localStore.setRateConfig(rateConfig);
+    toast({ title: "Exchange Rate Configuration Saved" });
+  };
+
+  const handleFetchPreview = async () => {
+    if (!rateConfig.apiUrl) {
+      toast({ variant: "destructive", title: "API URL is required" });
+      return;
+    }
+    // Simulation: In real app, this would be a fetch
+    toast({ title: "Fetching sample response..." });
+    setTimeout(() => {
+      setApiPreview([
+        { currency_code: "USD", rate_buy: "115.42", rate_sell: "117.72" },
+        { currency_code: "EUR", rate_buy: "121.34", rate_sell: "123.76" }
+      ]);
+    }, 1000);
   };
 
   const handleAddService = () => {
@@ -695,46 +724,144 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="rates">
-            <Card>
-              <CardHeader><CardTitle>{t.exchangeRate}</CardTitle></CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase text-muted-foreground">Currency</label>
-                    <select 
-                      className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
-                      onChange={e => setNewRate({ ...newRate, currency: e.target.value })} 
-                      value={newRate.currency}
-                    >
-                      <option value="">Select</option>
-                      {CURRENCIES.map(curr => <option key={curr} value={curr}>{curr}</option>)}
-                    </select>
+            <div className="space-y-6">
+              {/* Configuration Source Toggle */}
+              <Card className="border-accent/30 bg-accent/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Globe className="w-5 h-5"/> Rate Source Configuration</CardTitle>
+                  <CardDescription>Toggle between manual entry and automated API synchronization.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="flex items-center space-x-2">
+                    <Label htmlFor="api-mode" className="font-bold text-sm">Manual Entry</Label>
+                    <Switch 
+                      id="api-mode" 
+                      checked={rateConfig.source === 'api'} 
+                      onCheckedChange={(checked) => setRateConfig({ ...rateConfig, source: checked ? 'api' : 'manual' })}
+                    />
+                    <Label htmlFor="api-mode" className="font-bold text-sm">Automated API</Label>
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase text-muted-foreground">Buy Rate</label>
-                    <Input placeholder="0.0000" value={newRate.buy} onChange={e => setNewRate({ ...newRate, buy: e.target.value })} />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold uppercase text-muted-foreground">Sell Rate</label>
-                    <Input placeholder="0.0000" value={newRate.sell} onChange={e => setNewRate({ ...newRate, sell: e.target.value })} />
-                  </div>
-                  <Button onClick={handleAddRate} className="h-10"><Plus className="w-4 h-4 mr-2" /> Add Rate</Button>
-                </div>
-                <Table>
-                  <TableHeader><TableRow><TableHead>CURRENCY</TableHead><TableHead>BUY</TableHead><TableHead>SELL</TableHead><TableHead className="text-right">ACTIONS</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {rates.map(r => (
-                      <TableRow key={r.id}>
-                        <TableCell className="font-bold">{r.currency}</TableCell>
-                        <TableCell className="text-green-600 font-mono font-medium">{r.buy}</TableCell>
-                        <TableCell className="text-red-600 font-mono font-medium">{r.sell}</TableCell>
-                        <TableCell className="text-right"><Button variant="ghost" size="icon" onClick={() => { localStore.deleteRate(r.id); setRates(localStore.getRates()); }}><Trash2 className="w-4 h-4 text-destructive" /></Button></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+
+                  {rateConfig.source === 'api' && (
+                    <div className="space-y-6 border-t pt-6">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                              <LinkIcon className="w-3 h-3"/> API Endpoint URL
+                            </label>
+                            <Input 
+                              placeholder="https://api.finance.com/rates" 
+                              value={rateConfig.apiUrl || ''} 
+                              onChange={e => setRateConfig({ ...rateConfig, apiUrl: e.target.value })}
+                            />
+                          </div>
+
+                          <div className="space-y-4 p-4 border rounded-md bg-background">
+                            <label className="text-xs font-bold uppercase text-primary flex items-center gap-2">
+                              <Code className="w-3.5 h-3.5"/> Field Mapping
+                            </label>
+                            <div className="grid grid-cols-1 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Currency Key</label>
+                                <Input 
+                                  placeholder="e.g., currency_code" 
+                                  value={rateConfig.mapping?.currencyKey || ''} 
+                                  onChange={e => setRateConfig({ ...rateConfig, mapping: { ...rateConfig.mapping, currencyKey: e.target.value }})}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Buy Rate Key</label>
+                                <Input 
+                                  placeholder="e.g., rate_buy" 
+                                  value={rateConfig.mapping?.buyKey || ''} 
+                                  onChange={e => setRateConfig({ ...rateConfig, mapping: { ...rateConfig.mapping, buyKey: e.target.value }})}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Sell Rate Key</label>
+                                <Input 
+                                  placeholder="e.g., rate_sell" 
+                                  value={rateConfig.mapping?.sellKey || ''} 
+                                  onChange={e => setRateConfig({ ...rateConfig, mapping: { ...rateConfig.mapping, sellKey: e.target.value }})}
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                              <Database className="w-3.5 h-3.5"/> API Preview
+                            </label>
+                            <Button size="sm" variant="outline" onClick={handleFetchPreview} className="h-7 text-[10px]">
+                              Fetch & Preview
+                            </Button>
+                          </div>
+                          <div className="min-h-[200px] border rounded-md bg-black p-4 text-[10px] font-mono text-green-400 overflow-auto">
+                            {apiPreview ? (
+                              <pre>{JSON.stringify(apiPreview, null, 2)}</pre>
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-muted-foreground italic">
+                                Click 'Fetch & Preview' to see sample response...
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  <Button onClick={handleSaveRateConfig} className="w-full h-11"><Save className="w-4 h-4 mr-2" /> Save Exchange Configuration</Button>
+                </CardContent>
+              </Card>
+
+              {rateConfig.source === 'manual' && (
+                <Card>
+                  <CardHeader><CardTitle>Manual Rate Entry</CardTitle></CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase text-muted-foreground">Currency</label>
+                        <select 
+                          className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
+                          onChange={e => setNewRate({ ...newRate, currency: e.target.value })} 
+                          value={newRate.currency}
+                        >
+                          <option value="">Select</option>
+                          {CURRENCIES.map(curr => <option key={curr} value={curr}>{curr}</option>)}
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase text-muted-foreground">Buy Rate</label>
+                        <Input placeholder="0.0000" value={newRate.buy} onChange={e => setNewRate({ ...newRate, buy: e.target.value })} />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase text-muted-foreground">Sell Rate</label>
+                        <Input placeholder="0.0000" value={newRate.sell} onChange={e => setNewRate({ ...newRate, sell: e.target.value })} />
+                      </div>
+                      <Button onClick={handleAddRate} className="h-10"><Plus className="w-4 h-4 mr-2" /> Add Rate</Button>
+                    </div>
+                    <Table>
+                      <TableHeader><TableRow><TableHead>CURRENCY</TableHead><TableHead>BUY</TableHead><TableHead>SELL</TableHead><TableHead className="text-right">ACTIONS</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {rates.map(r => (
+                          <TableRow key={r.id}>
+                            <TableCell className="font-bold">{r.currency}</TableCell>
+                            <TableCell className="text-green-600 font-mono font-medium">{r.buy}</TableCell>
+                            <TableCell className="text-red-600 font-mono font-medium">{r.sell}</TableCell>
+                            <TableCell className="text-right"><Button variant="ghost" size="icon" onClick={() => { localStore.deleteRate(r.id); setRates(localStore.getRates()); }}><Trash2 className="w-4 h-4 text-destructive" /></Button></TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </main>

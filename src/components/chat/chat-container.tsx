@@ -93,7 +93,37 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         }
       });
     } else if (type === 'exchangeRates') {
-      const currentRates = localStore.getRates();
+      const rateConfig = localStore.getRateConfig();
+      let currentRates = [];
+
+      if (rateConfig.source === 'api') {
+        // Simulation of API fetch with mapping
+        setIsTyping(true);
+        try {
+          // In real app: const res = await fetch(rateConfig.apiUrl); const json = await res.json();
+          // We use simulated data for the prototype
+          const mockData = [
+            { currency_code: "USD", rate_buy: "115.4200", rate_sell: "117.7284" },
+            { currency_code: "EUR", rate_buy: "121.3400", rate_sell: "123.7668" },
+            { currency_code: "GBP", rate_buy: "145.2100", rate_sell: "148.1142" }
+          ];
+
+          const mapping = rateConfig.mapping || { currencyKey: 'currency_code', buyKey: 'rate_buy', sellKey: 'rate_sell' };
+          
+          currentRates = mockData.map(item => ({
+            currency: item[mapping.currencyKey as keyof typeof item],
+            buy: item[mapping.buyKey as keyof typeof item],
+            sell: item[mapping.sellKey as keyof typeof item]
+          }));
+        } catch (e) {
+          currentRates = localStore.getRates();
+        } finally {
+          setIsTyping(false);
+        }
+      } else {
+        currentRates = localStore.getRates();
+      }
+      
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
     } else if (type === 'aboutUs') {
       const currentAbout = localStore.getAboutUs();

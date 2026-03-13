@@ -34,6 +34,17 @@ type NotifyConfig = {
   reportTypes: string[];
 };
 
+type RateConfig = {
+  source: 'manual' | 'api';
+  apiUrl?: string;
+  mapping?: {
+    rootPath?: string;
+    currencyKey: string;
+    buyKey: string;
+    sellKey: string;
+  };
+};
+
 const STORAGE_KEY = 'nib_assistant_local_storage_v1';
 
 const getStore = () => {
@@ -94,6 +105,16 @@ export const localStore = {
   deleteRate(id: string) {
     const data = getStore();
     data.rates = (data.rates || []).filter((r: Rate) => r.id !== id);
+    saveStore(data);
+  },
+
+  // Rate Config
+  getRateConfig(): RateConfig {
+    return getStore().rateConfig || { source: 'manual' };
+  },
+  setRateConfig(config: RateConfig) {
+    const data = getStore();
+    data.rateConfig = config;
     saveStore(data);
   },
 
