@@ -102,6 +102,20 @@ export const localStore = {
     saveStore(data);
   },
 
+  // Custom KYC Steps Registry
+  getKnownKycSteps(): string[] {
+    const data = getStore();
+    return data.knownKycSteps || [];
+  },
+  addKnownKycStep(step: string) {
+    const data = getStore();
+    const current = data.knownKycSteps || [];
+    if (!current.includes(step)) {
+      data.knownKycSteps = [...current, step];
+      saveStore(data);
+    }
+  },
+
   // Notifications
   getNotifications(): Notification[] {
     const data = getStore();

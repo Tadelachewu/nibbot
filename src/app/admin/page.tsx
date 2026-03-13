@@ -65,6 +65,7 @@ export default function AdminPage() {
   const [rates, setRates] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [knownKycSteps, setKnownKycSteps] = useState<string[]>([]);
 
   // Load Initial Data
   useEffect(() => {
@@ -73,6 +74,7 @@ export default function AdminPage() {
     setRates(localStore.getRates());
     setServices(localStore.getServices());
     setNotifications(localStore.getNotifications());
+    setKnownKycSteps(localStore.getKnownKycSteps());
   }, []);
 
   // Filtered services for FAQ association
@@ -95,12 +97,11 @@ export default function AdminPage() {
     apiUrl: ''
   });
 
-  // Dynamically derive available KYC steps from defaults + existing services + currently added steps
+  // Dynamically derive available KYC steps from defaults + existing services + globally known custom steps
   const allAvailableKyc = useMemo(() => {
     const fromServices = services?.flatMap(s => s.kycRequirements || []) || [];
-    // Include the ones currently in 'newService.kyc' so custom additions appear immediately as checkboxes
-    return Array.from(new Set([...DEFAULT_KYC, ...fromServices, ...newService.kyc])).filter(Boolean);
-  }, [services, newService.kyc]);
+    return Array.from(new Set([...DEFAULT_KYC, ...knownKycSteps, ...fromServices])).filter(Boolean);
+  }, [services, knownKycSteps]);
 
   const handleAddFaq = () => {
     if (!newFaq.qEn || !newFaq.aEn) {
@@ -179,6 +180,23 @@ export default function AdminPage() {
     });
   };
 
+  const handleAddCustomKyc = () => {
+    const trimmed = customKycName.trim();
+    if (!trimmed) return;
+    
+    // 1. Add to global learned list for persistence
+    localStore.addKnownKycStep(trimmed);
+    setKnownKycSteps(localStore.getKnownKycSteps());
+    
+    // 2. Select it for current service
+    if (!newService.kyc.includes(trimmed)) {
+      setNewService(prev => ({ ...prev, kyc: [...prev.kyc, trimmed] }));
+    }
+    
+    setCustomKycName('');
+    toast({ title: `"${trimmed}" added to default list` });
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-16 border-b bg-background/95 backdrop-blur sticky top-0 z-40 px-8 flex items-center justify-between">
@@ -218,20 +236,16 @@ export default function AdminPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase text-muted-foreground">Associated Service</label>
-                      <Select 
+                      <select 
+                        className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
                         value={newFaq.serviceId} 
-                        onValueChange={val => setNewFaq({ ...newFaq, serviceId: val })}
+                        onChange={e => setNewFaq({ ...newFaq, serviceId: e.target.value })}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Service" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="general">General / Global FAQ</SelectItem>
-                          {infoServices.map(s => (
-                            <SelectItem key={s.id} value={s.id}>{s.title.en}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <option value="general">General / Global FAQ</option>
+                        {infoServices.map(s => (
+                          <option key={s.id} value={s.id}>{s.title.en}</option>
+                        ))}
+                      </select>
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase text-muted-foreground">Sort Order</label>
@@ -287,10 +301,13 @@ export default function AdminPage() {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase text-muted-foreground">Category</label>
-                      <Select value={newService.category} onValueChange={val => setNewService({...newService, category: val})}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{SERVICE_CATEGORIES.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <select 
+                        className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
+                        value={newService.category} 
+                        onChange={e => setNewService({...newService, category: e.target.value})}
+                      >
+                        {SERVICE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                      </select>
                     </div>
                     
                     <div className="space-y-2">
@@ -330,25 +347,20 @@ export default function AdminPage() {
                           ))}
                           <div className="flex gap-2 pt-3 mt-2 border-t">
                             <Input 
-                              placeholder="Add Custom Step..." 
+                              placeholder="New Custom Step..." 
                               value={customKycName} 
                               onChange={e => setCustomKycName(e.target.value)} 
                               className="h-8 text-xs" 
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
-                                  if (customKycName.trim()) {
-                                    toggleKycStep(customKycName.trim());
-                                    setCustomKycName('');
-                                  }
+                                  handleAddCustomKyc();
                                 }
                               }}
                             />
-                            <Button size="sm" variant="outline" onClick={() => {
-                              if (!customKycName.trim()) return;
-                              toggleKycStep(customKycName.trim());
-                              setCustomKycName('');
-                            }} className="h-8 px-2"><Plus className="w-3 h-3"/></Button>
+                            <Button size="sm" variant="outline" onClick={handleAddCustomKyc} className="h-8 px-2">
+                              <Plus className="w-3 h-3"/>
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -412,7 +424,7 @@ export default function AdminPage() {
                 <CardDescription>Update the bank's general description.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Textarea className="min-h-[250px] font-body leading-relaxed" placeholder={aboutUs?.content?.en} onChange={e => setEditingAbout({ en: e.target.value })} />
+                <Textarea className="min-h-[250px] font-body leading-relaxed" placeholder={aboutUs?.content?.en} value={editingAbout.en} onChange={e => setEditingAbout({ en: e.target.value })} />
                 <Button onClick={handleUpdateAbout} className="w-full h-11"><Save className="w-4 h-4 mr-2" /> Update Content</Button>
               </CardContent>
             </Card>
@@ -425,10 +437,14 @@ export default function AdminPage() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase text-muted-foreground">Currency</label>
-                    <Select onValueChange={(val) => setNewRate({ ...newRate, currency: val })} value={newRate.currency}>
-                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                      <SelectContent>{CURRENCIES.map(curr => <SelectItem key={curr} value={curr}>{curr}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <select 
+                      className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
+                      onChange={e => setNewRate({ ...newRate, currency: e.target.value })} 
+                      value={newRate.currency}
+                    >
+                      <option value="">Select</option>
+                      {CURRENCIES.map(curr => <option key={curr} value={curr}>{curr}</option>)}
+                    </select>
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase text-muted-foreground">Buy Rate</label>
