@@ -2,9 +2,9 @@
 "use client";
 
 import { cn } from '@/lib/utils';
-import { MapPin, Clock, ExternalLink, FileText, CheckCircle2, Table as TableIcon, BrainCircuit } from 'lucide-react';
+import { BrainCircuit, ExternalLink, Table as TableIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { 
   Table, 
@@ -57,7 +57,15 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
                 : "bg-primary text-primary-foreground rounded-tr-none"
             )}
           >
-            {message.content}
+            {/* If content looks like HTML, render it safely */}
+            {message.content?.includes('<') && message.content?.includes('>') ? (
+              <div 
+                className="prose prose-sm dark:prose-invert max-w-none"
+                dangerouslySetInnerHTML={{ __html: message.content }} 
+              />
+            ) : (
+              message.content
+            )}
             
             {/* Reasoning Indicator (Subtle) */}
             {isBot && message.reasoning_details && (
@@ -108,8 +116,8 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
                         <AccordionTrigger className="text-[11px] py-3 font-semibold text-primary hover:no-underline text-left">
                           {faq.question[language]}
                         </AccordionTrigger>
-                        <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed">
-                          {faq.answer[language]}
+                        <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed prose prose-sm max-w-none">
+                          <div dangerouslySetInnerHTML={{ __html: faq.answer[language] }} />
                         </AccordionContent>
                       </AccordionItem>
                     ))}

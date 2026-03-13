@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -67,6 +68,7 @@ import {
 } from '@/components/ui/select';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Checkbox } from '@/components/ui/checkbox';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
 const SERVICE_CATEGORIES = ["Bank Service Info", "Self Service"];
@@ -116,7 +118,7 @@ export default function AdminPage() {
     titleAm: '', 
     contentEn: '',
     contentAm: '',
-    category: SERVICE_CATEGORIES[1],
+    category: SERVICE_CATEGORIES[0],
     kyc: [] as string[],
     dataSource: 'manual' as const,
     apiUrl: ''
@@ -193,7 +195,7 @@ export default function AdminPage() {
         dataSource: newService.category === 'Self Service' && newService.apiUrl ? 'api' : 'manual',
         apiUrl: newService.apiUrl || ''
       });
-      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[1], kyc: [], dataSource: 'manual', apiUrl: '' });
+      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual', apiUrl: '' });
       toast({ title: "Service Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding service" });
@@ -204,7 +206,6 @@ export default function AdminPage() {
     const val = customKycName.trim();
     if (!val) return;
     
-    // Check if it already exists in the global list
     if (allAvailableKyc.includes(val)) {
       if (!newService.kyc.includes(val)) {
         setNewService(prev => ({ ...prev, kyc: [...prev.kyc, val] }));
@@ -213,14 +214,9 @@ export default function AdminPage() {
       return;
     }
 
-    // Add to session list so it's immediately selectable for future services
     setAdditionalKyc(prev => [...prev, val]);
     setNewService(prev => ({ ...prev, kyc: [...prev.kyc, val] }));
     setCustomKycName('');
-  };
-
-  const removeKycStep = (step: string) => {
-    setNewService({ ...newService, kyc: newService.kyc.filter(k => k !== step) });
   };
 
   const handleSeedDefaults = async () => {
@@ -238,7 +234,7 @@ export default function AdminPage() {
           category: "Bank Service Info", 
           kycRequirements: [], 
           dataSource: "api",
-          manualContent: { en: "Find our branches across the country.", am: "በሀገሪቱ ያሉ ቅርንጫፎቻችንን ያግኙ።" }
+          manualContent: { en: "<p>Find our branches across the country.</p>", am: "<p>በሀገሪቱ ያሉ ቅርንጫፎቻችንን ያግኙ።</p>" }
         },
         { 
           title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, 
@@ -261,7 +257,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background text-foreground">
       <header className="h-16 border-b bg-background/95 backdrop-blur sticky top-0 z-40 px-8 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shadow-sm">
@@ -366,7 +362,6 @@ export default function AdminPage() {
                           <p className="text-[10px] text-muted-foreground italic">Select steps in the order you want the bot to prompt the user.</p>
                           
                           <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background max-h-[300px] overflow-y-auto">
-                            {/* Unified Steps List */}
                             <div className="space-y-2 mb-4">
                               <p className="text-[9px] font-bold text-muted-foreground uppercase">Available Security Steps</p>
                               {allAvailableKyc.map(k => (
@@ -393,7 +388,6 @@ export default function AdminPage() {
                               ))}
                             </div>
 
-                            {/* Add Custom Step - Once added, it becomes part of the list above */}
                             <div className="space-y-3 pt-3 border-t">
                               <p className="text-[9px] font-bold text-muted-foreground uppercase">Add New Step Type</p>
                               <div className="flex gap-2">
@@ -414,9 +408,21 @@ export default function AdminPage() {
                     ) : (
                       <div className="space-y-4">
                         <label className="text-xs font-bold flex items-center gap-2"><FileText className="w-3 h-3"/> Service Content (Optional)</label>
-                        <div className="space-y-2">
-                          <Textarea placeholder="Content (EN)" value={newService.contentEn} onChange={e => setNewService({...newService, contentEn: e.target.value})} className="h-24" />
-                          <Textarea placeholder="Content (AM)" value={newService.contentAm} onChange={e => setNewService({...newService, contentAm: e.target.value})} className="h-24" />
+                        <div className="space-y-4">
+                          <div className="space-y-1">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground">English Content</span>
+                            <RichTextEditor 
+                              value={newService.contentEn} 
+                              onChange={val => setNewService({...newService, contentEn: val})} 
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground">Amharic Content</span>
+                            <RichTextEditor 
+                              value={newService.contentAm} 
+                              onChange={val => setNewService({...newService, contentAm: val})} 
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
@@ -466,9 +472,10 @@ export default function AdminPage() {
                                   )}
                                 </div>
                             ) : (
-                                <p className="text-[10px] text-muted-foreground line-clamp-3 bg-muted/10 p-2 rounded italic">
-                                  {(service as any).manualContent?.[adminLanguage] || (service as any).manualContent?.en || "No direct content configured."}
-                                </p>
+                                <div 
+                                  className="text-[10px] text-muted-foreground line-clamp-3 bg-muted/10 p-2 rounded italic prose-sm prose-compact"
+                                  dangerouslySetInnerHTML={{ __html: (service as any).manualContent?.[adminLanguage] || (service as any).manualContent?.en || "No direct content configured." }}
+                                />
                             )}
                           </div>
                         ))}
@@ -480,7 +487,6 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          {/* ... other tabs (faqs, about, rates, notifications) remain the same ... */}
           <TabsContent value="faqs">
             <Card>
               <CardHeader>
