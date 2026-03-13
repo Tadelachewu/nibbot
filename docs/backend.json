@@ -28,10 +28,9 @@
           "enum": ["api", "document", "manual"],
           "description": "Where the AI gets its data"
         },
-        "responseType": {
+        "apiUrl": {
           "type": "string",
-          "enum": ["text", "table", "form", "chart"],
-          "description": "How to render the result"
+          "description": "External endpoint for Self Service actions"
         },
         "manualContent": {
           "type": "object",

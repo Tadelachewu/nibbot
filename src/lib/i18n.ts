@@ -25,6 +25,13 @@ export const UI_STRINGS = {
     dark: "Dark",
     language: "Language",
     menu: "Navigation Menu",
+    kycPrompts: {
+      account: "Please enter your Account Number:",
+      phone: "Please enter your registered Phone Number:",
+      pin: "Please enter your PIN:",
+      otp: "Please enter the OTP sent to your phone:",
+      document: "Please upload or enter your ID Document details:"
+    },
     // Admin strings
     adminDashboard: "Admin Dashboard",
     manageBotContent: "Manage bot content and user reports",
@@ -69,6 +76,13 @@ export const UI_STRINGS = {
     dark: "ጨለማ",
     language: "ቋንቋ",
     menu: "የአሰሳ ሜኑ",
+    kycPrompts: {
+      account: "እባክዎ የሂሳብ ቁጥርዎን ያስገቡ፡",
+      phone: "እባክዎ የተመዘገበ የስልክ ቁጥርዎን ያስገቡ፡",
+      pin: "እባክዎ የፒን ቁጥርዎን ያስገቡ፡",
+      otp: "እባክዎ ወደ ስልክዎ የተላከውን የኦቲፒ ቁጥር ያስገቡ፡",
+      document: "እባክዎ የመታወቂያ ሰነድ ዝርዝሮችን ያስገቡ፡"
+    },
     // Admin strings
     adminDashboard: "የአስተዳዳሪ ዳሽቦርድ",
     manageBotContent: "የቦት ይዘቶችን እና የተጠቃሚ ሪፖርቶችን ያስተዳድሩ",

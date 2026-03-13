@@ -10,7 +10,7 @@ import { branchContactLocator } from '@/ai/flows/branch-contact-locator-flow';
 import { getServiceApplicationGuidance } from '@/ai/flows/service-application-guidance';
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
-import { Building2, ShieldCheck } from 'lucide-react';
+import { Building2, ShieldCheck, Loader2 } from 'lucide-react';
 import {
   useCollection,
   useDoc,
@@ -37,7 +37,13 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   const db = useFirestore();
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [currentKycStep, setCurrentKycStep] = useState<string | null>(null);
+  
+  // Dynamic Authentication/KYC State
+  const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
+  const [kycStepIndex, setKycStepIndex] = useState<number>(0);
+  const [authData, setAuthData] = useState<Record<string, string>>({});
+
+  // Notification/Report State
   const [notificationState, setNotificationState] = useState(false);
   const [notificationStep, setNotificationStep] = useState<'idle' | 'selectService' | 'message'>('idle');
   const [notificationService, setNotificationService] = useState<any | null>(null);
@@ -73,6 +79,10 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   }, [messages, isTyping]);
 
   const showContext = async (type: string, query: string, payload?: any) => {
+    // Reset any ongoing auth/notifications when switching via sidebar
+    setActiveAuthService(null);
+    setNotificationState(false);
+    
     const localFaqs = localStore.getFaqs();
     const localRates = localStore.getRates();
     const localAbout = localStore.getAbout();
@@ -88,25 +98,47 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       const content = localAbout?.content?.[language] || aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
       addMessage(content, 'bot');
     } else if (type === 'service') {
-      const svc = payload || { title: { [language]: query } };
+      const svc = payload;
       
-      // If it's a Bank Service Info item with manual content, show it directly
       if (svc.category === 'Bank Service Info' && svc.manualContent?.[language]) {
         addMessage(svc.manualContent[language], 'bot');
+      } else if (svc.category === 'Self Service') {
+        if (svc.kycRequirements && svc.kycRequirements.length > 0) {
+          setActiveAuthService(svc);
+          setKycStepIndex(0);
+          setAuthData({});
+          const firstStep = svc.kycRequirements[0];
+          addMessage(t.kycPrompts[firstStep as keyof typeof t.kycPrompts] || firstStep, 'bot');
+        } else {
+          executeServiceAction(svc);
+        }
       } else {
-        addMessage(svc.title?.[language] || svc.title?.en || query, 'bot', { type: 'service', service: svc });
+        addMessage(svc.title?.[language] || svc.title?.en || query, 'bot');
       }
     } else if (type === 'bankServicesInfo' || type === 'selfService') {
-      const list = localServices.length ? localServices : services || [];
+      const list = (localServices.length ? localServices : services) || [];
       const filtered = list.filter((s: any) => s.category === (type === 'bankServicesInfo' ? 'Bank Service Info' : 'Self Service'));
       let responseText = type === 'bankServicesInfo' ? "Here is some information about our bank services:" : "Please select a self-service option:";
       if (language === 'am') {
         responseText = type === 'bankServicesInfo' ? "ስለ ባንክ አገልግሎታችን መረጃ እነሆ፡" : "እባክዎን የራስ-አገዝ አገልግሎት ይምረጡ፡";
       }
       addMessage(responseText, 'bot', { type: 'services', services: filtered });
-    } else {
-      addMessage(query, 'bot');
+    } else if (type === 'branch') {
+        const result = await branchContactLocator({ query: "find branches", language });
+        addMessage(result.response, 'bot');
     }
+  };
+
+  const executeServiceAction = async (service: any) => {
+    setIsTyping(true);
+    // Simulate API call if URL is present
+    if (service.apiUrl) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      addMessage(language === 'en' ? `Action completed via endpoint: ${service.apiUrl}` : `በዚህ አድራሻ ተግባሩ ተከናውኗል፡ ${service.apiUrl}`, 'bot');
+    } else {
+      addMessage(language === 'en' ? `Service '${service.title?.en}' has been activated.` : `'${service.title?.[language] || service.title?.en}' አገልግሎት ተጀምሯል።`, 'bot');
+    }
+    setIsTyping(false);
   };
 
   useEffect(() => {
@@ -138,6 +170,29 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     try {
       const lowerQuery = queryText.toLowerCase();
 
+      // Handle ongoing Sequential Authentication (KYC)
+      if (activeAuthService) {
+        const currentStep = activeAuthService.kycRequirements[kycStepIndex];
+        const nextAuthData = { ...authData, [currentStep]: queryText };
+        setAuthData(nextAuthData);
+
+        if (kycStepIndex + 1 < activeAuthService.kycRequirements.length) {
+          const nextStep = activeAuthService.kycRequirements[kycStepIndex + 1];
+          setKycStepIndex(kycStepIndex + 1);
+          addMessage(t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || nextStep, 'bot');
+          setIsTyping(false);
+          return;
+        } else {
+          // Auth Complete
+          addMessage(language === 'en' ? "Verification successful. Processing your request..." : "ማረጋገጫው ተሳክቷል። ጥያቄዎን በማስተናገድ ላይ ነን...", 'bot');
+          await executeServiceAction(activeAuthService);
+          setActiveAuthService(null);
+          setIsTyping(false);
+          return;
+        }
+      }
+
+      // Handle ongoing Notification Flow
       if (notificationState) {
         if (notificationStep === 'selectService') {
           const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
@@ -172,9 +227,10 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         }
       }
 
+      // Default Trigger Logic
       if (lowerQuery.includes('notify') || lowerQuery.includes('report')) {
         const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
-        let listText = language === 'en' ? 'Select a service:\n' : 'አገልግሎት ይምረጡ:\n';
+        let listText = language === 'en' ? 'Select a service for your report:\n' : 'ለሪፖርትዎ አገልግሎት ይምረጡ:\n';
         candidates.forEach((s: any, idx: number) => listText += `${idx + 1}. ${s.title?.[language] || s.title?.en}\n`);
         addMessage(listText, 'bot');
         setNotificationState(true);
@@ -195,19 +251,8 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       else if (lowerQuery.includes('faq')) {
         addMessage(t.faqs, 'bot', { type: 'faq', faqs: faqs || [] });
       }
-      else if (lowerQuery.includes('account') || lowerQuery.includes('balance')) {
-        if (!currentKycStep) {
-          addMessage(language === 'en' ? "Enter your Account Number:" : "የሂሳብ ቁጥርዎን ያስገቡ፡", 'bot');
-          setCurrentKycStep('account');
-        } else if (currentKycStep === 'account') {
-          addMessage(language === 'en' ? "Enter your PIN:" : "የፒን ቁጥርዎን ያስገቡ፡", 'bot');
-          setCurrentKycStep('pin');
-        } else {
-          addMessage(language === 'en' ? "Verified. Balance: 1,250 ETB" : "ተረጋግጧል። ቀሪ ሂሳብ፡ 1,250 ብር", 'bot');
-          setCurrentKycStep(null);
-        }
-      }
       else {
+        // AI Reasoning Model
         const result = await analyzeBankingQuery({
           query: queryText,
           history: messages.map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content })),
@@ -228,10 +273,15 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       <ScrollArea className="flex-1">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-[60vh] px-8 text-center space-y-6">
-            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-primary shadow-inner">
               <Building2 className="w-10 h-10" />
             </div>
-            <h2 className="text-2xl font-bold text-primary">{t.welcome}</h2>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold text-primary">{t.welcome}</h2>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                {language === 'en' ? "Your intelligent banking partner. How can I assist you today?" : "የእርስዎ ብልህ የባንክ ረዳት። ዛሬ ምን ላግዝዎት እችላለሁ?"}
+              </p>
+            </div>
           </div>
         ) : (
           <div className="space-y-6 p-6 pb-24">
@@ -240,8 +290,8 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
             ))}
             {isTyping && (
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">N</div>
-                <div className="bg-card border rounded-2xl px-4 py-3 flex gap-1">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold shadow-md">N</div>
+                <div className="bg-card border rounded-2xl px-4 py-3 flex gap-1.5 items-center shadow-sm">
                   <span className="typing-dot"></span>
                   <span className="typing-dot"></span>
                   <span className="typing-dot"></span>

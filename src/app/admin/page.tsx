@@ -52,7 +52,8 @@ import {
   Globe,
   LayoutDashboard,
   ShieldCheck,
-  FileText
+  FileText,
+  Link as LinkIcon
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -110,7 +111,8 @@ export default function AdminPage() {
     contentAm: '',
     category: SERVICE_CATEGORIES[0], 
     kyc: [] as string[],
-    dataSource: 'manual' as const
+    dataSource: 'manual' as const,
+    apiUrl: ''
   });
 
   const [rateSource, setRateSource] = useState<'manual' | 'api'>('manual');
@@ -184,7 +186,8 @@ export default function AdminPage() {
         manualContent: { en: newService.contentEn, am: newService.contentAm },
         category: newService.category,
         kycRequirements: isInfo ? [] : newService.kyc,
-        dataSource: newService.dataSource
+        dataSource: newService.category === 'Self Service' && newService.apiUrl ? 'api' : 'manual',
+        apiUrl: newService.apiUrl || ''
       });
       localStore.addService({ 
         title: { en: newService.titleEn, am: newService.titleAm }, 
@@ -193,7 +196,7 @@ export default function AdminPage() {
         kycRequirements: isInfo ? [] : newService.kyc,
         id: docRef.id 
       });
-      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual' });
+      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual', apiUrl: '' });
       toast({ title: "Service Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding service" });
@@ -221,7 +224,8 @@ export default function AdminPage() {
           title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, 
           category: "Self Service", 
           kycRequirements: ["account", "pin"], 
-          dataSource: "api" 
+          dataSource: "api",
+          apiUrl: "https://api.nibbank.com/v1/balance"
         }
       ];
 
@@ -341,7 +345,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Banking Services Configuration</CardTitle>
-                <CardDescription>Configure menu items and their behaviors.</CardDescription>
+                <CardDescription>Configure menu items, their behaviors, and sequential security.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
@@ -364,26 +368,45 @@ export default function AdminPage() {
                     </div>
                     <Input placeholder="Service Title (EN)" value={newService.titleEn} onChange={e => setNewService({...newService, titleEn: e.target.value})} />
                     <Input placeholder="Service Title (AM)" value={newService.titleAm} onChange={e => setNewService({...newService, titleAm: e.target.value})} />
+                    
+                    {newService.category === 'Self Service' && (
+                      <div className="space-y-2 pt-2 border-t">
+                        <label className="text-xs font-bold flex items-center gap-2"><LinkIcon className="w-3 h-3"/> API Endpoint (Optional)</label>
+                        <Input 
+                          placeholder="https://api.nibbank.com/v1/..." 
+                          value={newService.apiUrl} 
+                          onChange={e => setNewService({...newService, apiUrl: e.target.value})} 
+                        />
+                      </div>
+                    )}
                   </div>
                   
                   <div className="space-y-4">
                     {newService.category === 'Self Service' ? (
                       <div className="space-y-2">
-                        <label className="text-xs font-bold flex items-center gap-2"><ShieldCheck className="w-3 h-3"/> KYC Requirements</label>
-                        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-background">
+                        <label className="text-xs font-bold flex items-center gap-2 text-primary"><ShieldCheck className="w-4 h-4"/> Sequential KYC Steps</label>
+                        <p className="text-[10px] text-muted-foreground pb-2 italic">Select steps in the order you want the bot to ask.</p>
+                        <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background">
                           {["account", "phone", "pin", "otp", "document"].map(k => (
-                            <div key={k} className="flex items-center space-x-2">
-                              <Checkbox 
-                                id={`kyc-${k}`} 
-                                checked={newService.kyc.includes(k)}
-                                onCheckedChange={(checked) => {
-                                  const next = checked 
-                                    ? [...newService.kyc, k] 
-                                    : newService.kyc.filter(x => x !== k);
-                                  setNewService({...newService, kyc: next});
-                                }}
-                              />
-                              <label htmlFor={`kyc-${k}`} className="text-xs capitalize">{k}</label>
+                            <div key={k} className="flex items-center justify-between border-b last:border-0 pb-1">
+                              <div className="flex items-center space-x-2">
+                                <Checkbox 
+                                  id={`kyc-${k}`} 
+                                  checked={newService.kyc.includes(k)}
+                                  onCheckedChange={(checked) => {
+                                    const next = checked 
+                                      ? [...newService.kyc, k] 
+                                      : newService.kyc.filter(x => x !== k);
+                                    setNewService({...newService, kyc: next});
+                                  }}
+                                />
+                                <label htmlFor={`kyc-${k}`} className="text-xs font-medium capitalize">{k}</label>
+                              </div>
+                              {newService.kyc.includes(k) && (
+                                <Badge variant="secondary" className="text-[9px] h-4">
+                                  Step {newService.kyc.indexOf(k) + 1}
+                                </Badge>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -392,12 +415,15 @@ export default function AdminPage() {
                       <div className="space-y-4">
                         <label className="text-xs font-bold flex items-center gap-2"><FileText className="w-3 h-3"/> Service Content (Optional)</label>
                         <div className="space-y-2">
-                          <Textarea placeholder="Content (EN)" value={newService.contentEn} onChange={e => setNewService({...newService, contentEn: e.target.value})} className="h-20" />
-                          <Textarea placeholder="Content (AM)" value={newService.contentAm} onChange={e => setNewService({...newService, contentAm: e.target.value})} className="h-20" />
+                          <Textarea placeholder="Content (EN)" value={newService.contentEn} onChange={e => setNewService({...newService, contentEn: e.target.value})} className="h-24" />
+                          <Textarea placeholder="Content (AM)" value={newService.contentAm} onChange={e => setNewService({...newService, contentAm: e.target.value})} className="h-24" />
                         </div>
                       </div>
                     )}
-                    <Button onClick={handleAddService} className="w-full gap-2 h-10 mt-2"><Plus className="w-4 h-4" /> Add Service</Button>
+                    <Button onClick={handleAddService} className="w-full gap-2 h-11 mt-2 font-bold shadow-sm transition-all hover:translate-y-[-1px]">
+                      <Plus className="w-4 h-4" /> 
+                      {adminLanguage === 'en' ? 'Create Service' : 'አገልግሎት ፍጠር'}
+                    </Button>
                   </div>
                 </div>
 
@@ -405,34 +431,52 @@ export default function AdminPage() {
                   {SERVICE_CATEGORIES.map(cat => (
                     <div key={cat} className="space-y-4">
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="px-3 py-1 font-bold bg-primary/5">{cat}</Badge>
+                        <Badge variant="outline" className="px-3 py-1 font-bold bg-primary/5 text-primary border-primary/20">{cat}</Badge>
                         <div className="h-px flex-1 bg-border" />
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {services?.filter(s => s.category === cat).map(service => (
-                          <div key={service.id} className="flex flex-col p-4 border rounded-lg hover:bg-muted/5 transition-colors group">
-                            <div className="flex items-center justify-between mb-2">
-                              <p className="font-bold text-sm">{service.title?.[adminLanguage] || service.title?.en}</p>
-                              <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div key={service.id} className="flex flex-col p-4 border rounded-xl hover:bg-muted/5 transition-all group relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive hover:bg-destructive/10">
                                 <Trash2 className="w-4 h-4" />
                               </Button>
                             </div>
+                            <div className="flex items-center gap-2 mb-2">
+                              <p className="font-bold text-sm text-primary">{service.title?.[adminLanguage] || service.title?.en}</p>
+                            </div>
+                            
                             {service.category === 'Self Service' ? (
-                                <div className="flex gap-1 flex-wrap">
-                                  {service.kycRequirements?.map((k: string) => (
-                                    <Badge key={k} variant="secondary" className="text-[9px] px-1.5 h-4 uppercase">{k}</Badge>
-                                  ))}
-                                  {(!service.kycRequirements || service.kycRequirements.length === 0) && (
-                                    <span className="text-[10px] text-muted-foreground italic">No security required</span>
+                                <div className="space-y-2">
+                                  <div className="flex gap-1 flex-wrap">
+                                    {service.kycRequirements?.map((k: string, idx: number) => (
+                                      <Badge key={k} variant="secondary" className="text-[8px] px-1.5 h-4 uppercase bg-accent/10 text-accent border-accent/20">
+                                        {idx + 1}. {k}
+                                      </Badge>
+                                    ))}
+                                    {(!service.kycRequirements || service.kycRequirements.length === 0) && (
+                                      <span className="text-[10px] text-muted-foreground italic">No security required</span>
+                                    )}
+                                  </div>
+                                  {service.apiUrl && (
+                                    <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground bg-muted/30 p-1.5 rounded border">
+                                      <LinkIcon className="w-3 h-3"/>
+                                      <span className="truncate">{service.apiUrl}</span>
+                                    </div>
                                   )}
                                 </div>
                             ) : (
-                                <p className="text-[10px] text-muted-foreground line-clamp-2">
+                                <p className="text-[10px] text-muted-foreground line-clamp-3 bg-muted/10 p-2 rounded italic">
                                   {service.manualContent?.[adminLanguage] || service.manualContent?.en || "No direct content configured."}
                                 </p>
                             )}
                           </div>
                         ))}
+                        {services?.filter(s => s.category === cat).length === 0 && (
+                          <div className="md:col-span-2 py-8 text-center border-2 border-dashed rounded-xl bg-muted/5 text-muted-foreground text-xs italic">
+                            No services added in this category yet.
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
