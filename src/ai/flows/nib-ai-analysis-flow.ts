@@ -61,9 +61,11 @@ About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank
 `;
 
   // Prepare messages for OpenRouter, preserving reasoning_details for the model
+  // Use a fallback for history to avoid "Cannot read properties of undefined (reading 'map')"
+  const history = input.history || [];
   const messages = [
     { role: 'system', content: systemPrompt },
-    ...input.history.map(m => ({
+    ...history.map(m => ({
       role: m.role,
       content: m.content,
       ...(m.reasoning_details ? { reasoning_details: m.reasoning_details } : {})
