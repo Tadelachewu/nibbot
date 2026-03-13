@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -53,7 +52,8 @@ import {
   LayoutDashboard,
   ShieldCheck,
   FileText,
-  Link as LinkIcon
+  Link as LinkIcon,
+  X
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -73,6 +73,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
 const SERVICE_CATEGORIES = ["Bank Service Info", "Self Service"];
+const DEFAULT_KYC = ["account", "phone", "pin", "otp", "document"];
 
 export default function AdminPage() {
   const db = useFirestore();
@@ -104,12 +105,13 @@ export default function AdminPage() {
   const [newFaq, setNewFaq] = useState({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
   const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
+  const [customKycName, setCustomKycName] = useState('');
   const [newService, setNewService] = useState({ 
     titleEn: '', 
     titleAm: '', 
     contentEn: '',
     contentAm: '',
-    category: SERVICE_CATEGORIES[0], 
+    category: SERVICE_CATEGORIES[1], // Default to Self Service for testing
     kyc: [] as string[],
     dataSource: 'manual' as const,
     apiUrl: ''
@@ -136,7 +138,6 @@ export default function AdminPage() {
         answer: { en: newFaq.aEn, am: newFaq.aAm },
         order: Number(newFaq.order)
       });
-      localStore.addFaq({ question: { en: newFaq.qEn, am: newFaq.qAm }, answer: { en: newFaq.aEn, am: newFaq.aAm }, order: Number(newFaq.order), id: docRef.id });
       setNewFaq({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
       toast({ title: "FAQ Added" });
     } catch (e) {
@@ -149,7 +150,6 @@ export default function AdminPage() {
       setDoc(doc(db!, 'config', 'aboutUs'), {
         content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
       }, { merge: true });
-      localStore.setAbout({ en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' });
       toast({ title: "About Us Updated" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error updating" });
@@ -162,11 +162,10 @@ export default function AdminPage() {
       return;
     }
     try {
-      const docRef = await addDoc(collection(db!, 'exchangeRates'), {
+      await addDoc(collection(db!, 'exchangeRates'), {
         ...newRate,
         updatedAt: serverTimestamp()
       });
-      localStore.addRate({ currency: newRate.currency, buy: newRate.buy, sell: newRate.sell, id: docRef.id });
       setNewRate({ currency: '', buy: '', sell: '' });
       toast({ title: "Rate Added" });
     } catch (e) {
@@ -181,7 +180,7 @@ export default function AdminPage() {
     }
     try {
       const isInfo = newService.category === 'Bank Service Info';
-      const docRef = await addDoc(collection(db!, 'services'), {
+      await addDoc(collection(db!, 'services'), {
         title: { en: newService.titleEn, am: newService.titleAm },
         manualContent: { en: newService.contentEn, am: newService.contentAm },
         category: newService.category,
@@ -189,18 +188,25 @@ export default function AdminPage() {
         dataSource: newService.category === 'Self Service' && newService.apiUrl ? 'api' : 'manual',
         apiUrl: newService.apiUrl || ''
       });
-      localStore.addService({ 
-        title: { en: newService.titleEn, am: newService.titleAm }, 
-        manualContent: { en: newService.contentEn, am: newService.contentAm },
-        category: newService.category, 
-        kycRequirements: isInfo ? [] : newService.kyc,
-        id: docRef.id 
-      });
-      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual', apiUrl: '' });
+      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[1], kyc: [], dataSource: 'manual', apiUrl: '' });
       toast({ title: "Service Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding service" });
     }
+  };
+
+  const addCustomKyc = () => {
+    if (!customKycName.trim()) return;
+    if (newService.kyc.includes(customKycName.trim())) {
+      toast({ variant: "destructive", title: "Step already exists" });
+      return;
+    }
+    setNewService({ ...newService, kyc: [...newService.kyc, customKycName.trim()] });
+    setCustomKycName('');
+  };
+
+  const removeKycStep = (step: string) => {
+    setNewService({ ...newService, kyc: newService.kyc.filter(k => k !== step) });
   };
 
   const handleSeedDefaults = async () => {
@@ -230,8 +236,7 @@ export default function AdminPage() {
       ];
 
       for (const s of defaultServices) {
-        const docRef = await addDoc(collection(db!, 'services'), s);
-        localStore.addService({ ...(s as any), id: docRef.id });
+        await addDoc(collection(db!, 'services'), s);
       }
 
       await setDoc(doc(db!, 'config', 'exchangeRate'), { source: 'manual', apiUrl: '' });
@@ -333,7 +338,7 @@ export default function AdminPage() {
                         <p className="font-semibold text-sm">{faq.question?.[adminLanguage] || faq.question?.['en']}</p>
                         <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100) || faq.answer?.['en']?.substring(0, 100)}...</p>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'faqs', faq.id)); localStore.deleteFaq(faq.id); }}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
                   ))}
                 </div>
@@ -383,32 +388,63 @@ export default function AdminPage() {
                   
                   <div className="space-y-4">
                     {newService.category === 'Self Service' ? (
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold flex items-center gap-2 text-primary"><ShieldCheck className="w-4 h-4"/> Sequential KYC Steps</label>
-                        <p className="text-[10px] text-muted-foreground pb-2 italic">Select steps in the order you want the bot to ask.</p>
-                        <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background">
-                          {["account", "phone", "pin", "otp", "document"].map(k => (
-                            <div key={k} className="flex items-center justify-between border-b last:border-0 pb-1">
-                              <div className="flex items-center space-x-2">
-                                <Checkbox 
-                                  id={`kyc-${k}`} 
-                                  checked={newService.kyc.includes(k)}
-                                  onCheckedChange={(checked) => {
-                                    const next = checked 
-                                      ? [...newService.kyc, k] 
-                                      : newService.kyc.filter(x => x !== k);
-                                    setNewService({...newService, kyc: next});
-                                  }}
-                                />
-                                <label htmlFor={`kyc-${k}`} className="text-xs font-medium capitalize">{k}</label>
-                              </div>
-                              {newService.kyc.includes(k) && (
-                                <Badge variant="secondary" className="text-[9px] h-4">
-                                  Step {newService.kyc.indexOf(k) + 1}
-                                </Badge>
-                              )}
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <label className="text-xs font-bold flex items-center gap-2 text-primary"><ShieldCheck className="w-4 h-4"/> Sequential Security Steps</label>
+                          <p className="text-[10px] text-muted-foreground italic">Select defaults or add custom steps in the order you want the bot to ask.</p>
+                          
+                          <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background max-h-[250px] overflow-y-auto">
+                            {/* Default Steps */}
+                            <div className="space-y-2 mb-4">
+                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Default Prompts</p>
+                              {DEFAULT_KYC.map(k => (
+                                <div key={k} className="flex items-center justify-between border-b last:border-0 pb-1">
+                                  <div className="flex items-center space-x-2">
+                                    <Checkbox 
+                                      id={`kyc-${k}`} 
+                                      checked={newService.kyc.includes(k)}
+                                      onCheckedChange={(checked) => {
+                                        const next = checked 
+                                          ? [...newService.kyc, k] 
+                                          : newService.kyc.filter(x => x !== k);
+                                        setNewService({...newService, kyc: next});
+                                      }}
+                                    />
+                                    <label htmlFor={`kyc-${k}`} className="text-xs font-medium capitalize">{k}</label>
+                                  </div>
+                                  {newService.kyc.includes(k) && (
+                                    <Badge variant="secondary" className="text-[9px] h-4">
+                                      Step {newService.kyc.indexOf(k) + 1}
+                                    </Badge>
+                                  )}
+                                </div>
+                              ))}
                             </div>
-                          ))}
+
+                            {/* Custom Steps Manager */}
+                            <div className="space-y-3 pt-3 border-t">
+                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Custom Prompts</p>
+                              <div className="flex gap-2">
+                                <Input 
+                                  placeholder="Step Name (e.g. Employee ID)" 
+                                  value={customKycName} 
+                                  onChange={e => setCustomKycName(e.target.value)}
+                                  className="h-8 text-xs"
+                                />
+                                <Button size="sm" onClick={addCustomKyc} className="h-8 px-3"><Plus className="w-3 h-3"/></Button>
+                              </div>
+                              
+                              <div className="flex flex-wrap gap-2">
+                                {newService.kyc.filter(k => !DEFAULT_KYC.includes(k)).map(custom => (
+                                  <Badge key={custom} variant="outline" className="gap-1.5 h-6 px-2 bg-primary/5 border-primary/20">
+                                    {custom}
+                                    <X className="w-3 h-3 cursor-pointer hover:text-destructive" onClick={() => removeKycStep(custom)} />
+                                    <span className="text-[8px] opacity-50 ml-1">#{newService.kyc.indexOf(custom) + 1}</span>
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     ) : (
@@ -559,7 +595,7 @@ export default function AdminPage() {
                         <TableCell className="text-green-600 font-mono font-bold">{rate.buy}</TableCell>
                         <TableCell className="text-red-600 font-mono font-bold">{rate.sell}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'exchangeRates', rate.id)); localStore.deleteRate(rate.id); }}>
+                          <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'exchangeRates', rate.id))}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </TableCell>

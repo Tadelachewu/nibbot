@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from 'react';
@@ -83,19 +82,13 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
     setActiveAuthService(null);
     setNotificationState(false);
     
-    const localFaqs = localStore.getFaqs();
-    const localRates = localStore.getRates();
-    const localAbout = localStore.getAbout();
-    const localServices = localStore.getServices();
-
     if (type === 'faqs') {
-      const items = localFaqs.length ? localFaqs : faqs || [];
-      addMessage(t.faqs, 'bot', { type: 'faq', faqs: items });
+      addMessage(t.faqs, 'bot', { type: 'faq', faqs: faqs || [] });
     } else if (type === 'exchangeRates') {
-      const ratesData = (localStore.getRateConfig()?.source === 'api') ? await MOCK_API.getExchangeRates() : (localRates.length ? localRates : rates);
+      const ratesData = (rateConfig?.source === 'api') ? await MOCK_API.getExchangeRates() : rates;
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: ratesData });
     } else if (type === 'aboutUs') {
-      const content = localAbout?.content?.[language] || aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
+      const content = aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
       addMessage(content, 'bot');
     } else if (type === 'service') {
       const svc = payload;
@@ -108,7 +101,8 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           setKycStepIndex(0);
           setAuthData({});
           const firstStep = svc.kycRequirements[0];
-          addMessage(t.kycPrompts[firstStep as keyof typeof t.kycPrompts] || firstStep, 'bot');
+          const prompt = t.kycPrompts[firstStep as keyof typeof t.kycPrompts] || `${language === 'en' ? 'Please provide your' : 'እባክዎን ያስገቡ'} ${firstStep}:`;
+          addMessage(prompt, 'bot');
         } else {
           executeServiceAction(svc);
         }
@@ -116,8 +110,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         addMessage(svc.title?.[language] || svc.title?.en || query, 'bot');
       }
     } else if (type === 'bankServicesInfo' || type === 'selfService') {
-      const list = (localServices.length ? localServices : services) || [];
-      const filtered = list.filter((s: any) => s.category === (type === 'bankServicesInfo' ? 'Bank Service Info' : 'Self Service'));
+      const filtered = services?.filter((s: any) => s.category === (type === 'bankServicesInfo' ? 'Bank Service Info' : 'Self Service')) || [];
       let responseText = type === 'bankServicesInfo' ? "Here is some information about our bank services:" : "Please select a self-service option:";
       if (language === 'am') {
         responseText = type === 'bankServicesInfo' ? "ስለ ባንክ አገልግሎታችን መረጃ እነሆ፡" : "እባክዎን የራስ-አገዝ አገልግሎት ይምረጡ፡";
@@ -179,7 +172,8 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         if (kycStepIndex + 1 < activeAuthService.kycRequirements.length) {
           const nextStep = activeAuthService.kycRequirements[kycStepIndex + 1];
           setKycStepIndex(kycStepIndex + 1);
-          addMessage(t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || nextStep, 'bot');
+          const prompt = t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || `${language === 'en' ? 'Please provide your' : 'እባክዎን ያስገቡ'} ${nextStep}:`;
+          addMessage(prompt, 'bot');
           setIsTyping(false);
           return;
         } else {
@@ -195,7 +189,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       // Handle ongoing Notification Flow
       if (notificationState) {
         if (notificationStep === 'selectService') {
-          const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
+          const candidates = services || [];
           const choice = queryText.trim();
           let selected = candidates.find((s: any, idx: number) => (idx + 1).toString() === choice || (s.title?.[language] || s.title?.en || '').toLowerCase().includes(choice.toLowerCase()));
 
@@ -229,7 +223,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
 
       // Default Trigger Logic
       if (lowerQuery.includes('notify') || lowerQuery.includes('report')) {
-        const candidates = (localStore.getServices().length ? localStore.getServices() : services) || [];
+        const candidates = services || [];
         let listText = language === 'en' ? 'Select a service for your report:\n' : 'ለሪፖርትዎ አገልግሎት ይምረጡ:\n';
         candidates.forEach((s: any, idx: number) => listText += `${idx + 1}. ${s.title?.[language] || s.title?.en}\n`);
         addMessage(listText, 'bot');
