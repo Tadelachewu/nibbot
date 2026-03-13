@@ -20,7 +20,14 @@ type Service = {
   manualContent?: { en: string };
 };
 
-type Notification = { id: string; message: string; type: string; timestamp: string; status: string };
+type Notification = { 
+  id: string; 
+  message: string; 
+  type: string; 
+  userId?: string;
+  timestamp: string; 
+  status: 'new' | 'read' | 'resolved'; 
+};
 
 const STORAGE_KEY = 'nib_assistant_local_storage_v1';
 
@@ -129,9 +136,21 @@ export const localStore = {
       id: Math.random().toString(36).substr(2, 9), 
       timestamp: new Date().toISOString(),
       status: 'new'
-    };
+    } as Notification;
     data.notifications = [newNotif, ...(data.notifications || [])];
     saveStore(data);
     return newNotif;
+  },
+  updateNotificationStatus(id: string, status: string) {
+    const data = getStore();
+    data.notifications = (data.notifications || []).map((n: Notification) => 
+      n.id === id ? { ...n, status } : n
+    );
+    saveStore(data);
+  },
+  deleteNotification(id: string) {
+    const data = getStore();
+    data.notifications = (data.notifications || []).filter((n: Notification) => n.id !== id);
+    saveStore(data);
   }
 };

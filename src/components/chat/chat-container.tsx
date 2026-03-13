@@ -40,6 +40,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
 
   const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
   const [kycStepIndex, setKycStepIndex] = useState<number>(0);
+  const [reportingMode, setReportingMode] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const t = UI_STRINGS[language];
@@ -70,6 +71,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const showContext = async (type: string, query: string, payload?: any) => {
     setActiveAuthService(null);
     setKycStepIndex(0);
+    setReportingMode(false);
 
     if (type === 'faqs') {
       const targetServiceId = payload?.serviceId || 'general';
@@ -90,6 +92,11 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       });
       addMessage(result.content, 'bot');
       setIsTyping(false);
+    } else if (type === 'notify') {
+      setReportingMode(true);
+      addMessage(language === 'en' 
+        ? "We're here to help. Please describe your issue or feedback in detail." 
+        : "ለመርዳት ዝግጁ ነን። እባክዎ ያጋጠመዎትን ችግር ወይም አስተያየት በዝርዝር ይግለጹ።", 'bot');
     } else if (type === 'service') {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
@@ -129,6 +136,20 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setIsTyping(true);
 
     try {
+      if (reportingMode) {
+        localStore.addNotification({
+          message: queryText,
+          type: 'User Feedback',
+          userId: 'Anonymous'
+        });
+        addMessage(language === 'en' 
+          ? "Thank you. Your report has been submitted to the bank. We will review it shortly." 
+          : "እናመሰግናለን። ሪፖርትዎ ለባንኩ ደርሷል። በቅርቡ እንመለከተዋለን።", 'bot');
+        setReportingMode(false);
+        setIsTyping(false);
+        return;
+      }
+
       if (activeAuthService) {
         const steps = activeAuthService.kycRequirements;
         if (kycStepIndex + 1 < steps.length) {
