@@ -1,8 +1,9 @@
 
 "use client";
 
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { BrainCircuit, ExternalLink, Table as TableIcon } from 'lucide-react';
+import { BrainCircuit, ExternalLink, Table as TableIcon, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Language, UI_STRINGS } from '@/lib/i18n';
@@ -35,9 +36,16 @@ interface ChatMessageProps {
   language: Language;
 }
 
+const TRUNCATE_THRESHOLD = 400;
+
 export function ChatMessage({ message, language }: ChatMessageProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const isBot = message.role === 'bot';
   const t = UI_STRINGS[language];
+
+  const hasHtml = message.content?.includes('<') && message.content?.includes('>');
+  const shouldTruncate = message.content?.length > TRUNCATE_THRESHOLD;
+  const isTruncated = shouldTruncate && !isExpanded;
 
   return (
     <div className={cn("flex flex-col", isBot ? "items-start" : "items-end")}>
@@ -51,23 +59,28 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
           {/* Main Content Bubble */}
           <div
             className={cn(
-              "px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap relative group",
+              "px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap relative group transition-all duration-300",
               isBot 
                 ? "bg-card text-foreground rounded-tl-none border" 
-                : "bg-primary text-primary-foreground rounded-tr-none"
+                : "bg-primary text-primary-foreground rounded-tr-none",
+              isTruncated && "max-h-[180px] overflow-hidden"
             )}
           >
-            {/* If content looks like HTML, render it safely */}
-            {message.content?.includes('<') && message.content?.includes('>') ? (
+            {hasHtml ? (
               <div 
                 className="prose prose-sm dark:prose-invert max-w-none"
                 dangerouslySetInnerHTML={{ __html: message.content }} 
               />
             ) : (
-              message.content
+              isTruncated ? `${message.content.substring(0, TRUNCATE_THRESHOLD)}...` : message.content
             )}
             
-            {/* Reasoning Indicator (Subtle) */}
+            {/* Gradient Overlay for Truncated Content */}
+            {isTruncated && (
+              <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-card to-transparent pointer-events-none" />
+            )}
+
+            {/* Reasoning Indicator */}
             {isBot && message.reasoning_details && (
               <div className="mt-2 pt-2 border-t border-muted flex items-center gap-1.5 text-[10px] text-muted-foreground opacity-60 italic">
                 <BrainCircuit className="w-3 h-3" />
@@ -75,6 +88,22 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
               </div>
             )}
           </div>
+
+          {/* Read More / Less Toggle */}
+          {shouldTruncate && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="h-6 px-2 text-[10px] text-primary hover:bg-primary/5 self-start font-bold uppercase tracking-wider"
+            >
+              {isExpanded ? (
+                <><ChevronUp className="w-3 h-3 mr-1" /> {t.readLess}</>
+              ) : (
+                <><ChevronDown className="w-3 h-3 mr-1" /> {t.readMore}</>
+              )}
+            </Button>
+          )}
           
           {/* Enhanced Content for Bot Responses */}
           {isBot && message.data && (
@@ -107,7 +136,7 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
                 </Card>
               )}
 
-              {/* FAQ Accordion rendering - Fallback to English if Amharic is empty */}
+              {/* FAQ Accordion rendering */}
               {message.data.type === 'faq' && message.data.faqs && (
                 <Card className="border-accent/20">
                   <Accordion type="single" collapsible className="w-full">

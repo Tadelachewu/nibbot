@@ -25,6 +25,8 @@ export const UI_STRINGS = {
     dark: "Dark",
     language: "Language",
     menu: "Navigation Menu",
+    readMore: "Read More",
+    readLess: "Read Less",
     kycPrompts: {
       account: "Please enter your Account Number:",
       phone: "Please enter your registered Phone Number:",
@@ -76,6 +78,8 @@ export const UI_STRINGS = {
     dark: "ጨለማ",
     language: "ቋንቋ",
     menu: "የአሰሳ ሜኑ",
+    readMore: "ተጨማሪ አሳይ",
+    readLess: "ያነሰ አሳይ",
     kycPrompts: {
       account: "እባክዎ የሂሳብ ቁጥርዎን ያስገቡ፡",
       phone: "እባክዎ የተመዘገበ የስልክ ቁጥርዎን ያስገቡ፡",
