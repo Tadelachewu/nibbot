@@ -1,4 +1,3 @@
-
 export type Language = 'en' | 'am';
 
 export const UI_STRINGS = {
@@ -11,6 +10,7 @@ export const UI_STRINGS = {
     selfService: "Self Service",
     exchangeRate: "Exchange Rate",
     notifyUs: "Notify Us",
+    askQuestion: "Ask a Question",
     faqs: "FAQs",
     aboutUs: "About Us",
     changeLanguage: "Change The Language",
@@ -53,7 +53,10 @@ export const UI_STRINGS = {
     status: "Status",
     english: "English",
     amharic: "Amharic",
-    content: "Content"
+    content: "Content",
+    userQuestions: "User Inquiries",
+    convertToFaq: "Convert to Public FAQ",
+    markAnswered: "Mark as Answered"
   },
   am: {
     welcome: "ወደ ኒብ ኢንተርናሽናል ባንክ እንኳን ደህና መጡ",
@@ -64,6 +67,7 @@ export const UI_STRINGS = {
     selfService: "ራስ-አገዝ አገልግሎት",
     exchangeRate: "የምንዛሬ ተመን",
     notifyUs: "ያሳውቁን",
+    askQuestion: "ጥያቄ ይጠይቁ",
     faqs: "ተደጋጋሚ ጥያቄዎች",
     aboutUs: "ስለ እኛ",
     changeLanguage: "ቋንቋ ይቀይሩ",
@@ -106,6 +110,9 @@ export const UI_STRINGS = {
     status: "ሁኔታ",
     english: "እንግሊዝኛ",
     amharic: "አማርኛ",
-    content: "ይዘት"
+    content: "ይዘት",
+    userQuestions: "የተጠቃሚ ጥያቄዎች",
+    convertToFaq: "ወደ ተደጋጋሚ ጥያቄዎች ቀይር",
+    markAnswered: "እንደተመለሰ ምልክት አድርግ"
   }
 };

@@ -43,6 +43,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
   const [kycStepIndex, setKycStepIndex] = useState<number>(0);
   const [reportingMode, setReportingMode] = useState(false);
+  const [askQuestionMode, setAskQuestionMode] = useState(false);
   const [selectedReportType, setSelectedReportType] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -73,6 +74,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setActiveAuthService(null);
     setKycStepIndex(0);
     setReportingMode(false);
+    setAskQuestionMode(false);
     setSelectedReportType(null);
 
     if (type === 'faqs') {
@@ -95,7 +97,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           contextData: { aboutUs: rawContent } 
         });
         
-        // If AI returned a generic error, fallback to raw content
         if (result.content.includes("I apologize") || result.content.includes("ይቅርታ")) {
           addMessage(rawContent, 'bot');
         } else {
@@ -124,6 +125,11 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           }
         });
       }
+    } else if (type === 'askQuestion') {
+      setAskQuestionMode(true);
+      addMessage(language === 'en' 
+        ? "Please type your question for our experts. We will review and get back to you." 
+        : "እባክዎ ለባለሙያዎቻችን ጥያቄዎን ያስገቡ። ጥያቄዎን መርምረን እንመለስልዎታለን።", 'bot');
     } else if (type === 'service') {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
@@ -168,6 +174,20 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           ? "Thank you. Your report has been submitted to the bank." 
           : "እናመሰግናለን። ሪፖርትዎ ለባንኩ ደርሷል።", 'bot');
         setReportingMode(false);
+        setIsTyping(false);
+        return;
+      }
+
+      if (askQuestionMode) {
+        localStore.addNotification({
+          message: queryText,
+          type: 'User FAQ',
+          userId: 'Anonymous'
+        });
+        addMessage(language === 'en' 
+          ? "Your question has been sent to our team. Thank you!" 
+          : "ጥያቄዎ ለቡድናችን ተልኳል። እናመሰግናለን!", 'bot');
+        setAskQuestionMode(false);
         setIsTyping(false);
         return;
       }

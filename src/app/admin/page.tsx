@@ -35,7 +35,10 @@ import {
   CheckCircle2,
   Clock,
   Eye,
-  AlertTriangle
+  AlertTriangle,
+  MessageCircleQuestion,
+  CheckCircle,
+  ExternalLink
 } from 'lucide-react';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -79,6 +82,10 @@ export default function AdminPage() {
   });
   const [newReportType, setNewReportType] = useState('');
 
+  // User FAQ Response State
+  const [answeringQuestion, setAnsweringQuestion] = useState<any | null>(null);
+  const [questionAnswer, setQuestionAnswer] = useState('');
+
   // Load Initial Data
   const loadData = () => {
     const faqsData = localStore.getFaqs();
@@ -97,7 +104,6 @@ export default function AdminPage() {
     setNotifications(notifsData);
     setNotifyConfig(configData);
 
-    // Pre-populate About Us editor with current content
     if (aboutData?.content?.en) {
       setEditingAbout({ en: aboutData.content.en });
     }
@@ -109,10 +115,14 @@ export default function AdminPage() {
     return () => window.removeEventListener('storage', loadData);
   }, []);
 
-  // Filtered services for FAQ association
   const infoServices = useMemo(() => 
     services.filter(s => s.category === 'Bank Service Info'), 
     [services]
+  );
+
+  const userQuestions = useMemo(() => 
+    notifications.filter(n => n.type === 'User FAQ' && n.status !== 'resolved'),
+    [notifications]
   );
 
   const allAvailableKyc = useMemo(() => {
@@ -224,7 +234,27 @@ export default function AdminPage() {
   const handleUpdateNotifStatus = (id: string, status: string) => {
     localStore.updateNotificationStatus(id, status);
     setNotifications(localStore.getNotifications());
-    toast({ title: "Notification status updated" });
+    toast({ title: "Status updated" });
+  };
+
+  const handleConvertToFaq = (question: any) => {
+    setNewFaq({
+      ...newFaq,
+      qEn: question.message,
+      aEn: questionAnswer
+    });
+    setAnsweringQuestion(null);
+    setQuestionAnswer('');
+    toast({ title: "Loaded into FAQ form. Please select a category and save." });
+    // Scroll to FAQ form
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleReplyOnly = (id: string) => {
+    handleUpdateNotifStatus(id, 'resolved');
+    setAnsweringQuestion(null);
+    setQuestionAnswer('');
+    toast({ title: "Marked as answered/resolved." });
   };
 
   const handleUpdateNotifyConfig = () => {
@@ -277,68 +307,128 @@ export default function AdminPage() {
           </TabsList>
 
           <TabsContent value="faqs">
-            <Card>
-              <CardHeader>
-                <CardTitle>Manage FAQs</CardTitle>
-                <CardDescription>Associate questions with specific bank services for targeted customer information.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4 border p-6 rounded-lg bg-muted/20">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase text-muted-foreground">Associated Service</label>
-                      <select 
-                        className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
-                        value={newFaq.serviceId} 
-                        onChange={e => setNewFaq({ ...newFaq, serviceId: e.target.value })}
-                      >
-                        <option value="general">General / Global FAQ</option>
-                        {infoServices.map(s => (
-                          <option key={s.id} value={s.id}>{s.title.en}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase text-muted-foreground">Sort Order</label>
-                      <Input type="number" placeholder="0" value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
-                    </div>
-                  </div>
-                  
-                  <Input placeholder="Enter the Question (English)" value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
-                  <Textarea placeholder="Enter the Answer (English)" value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
-                  
-                  <Button onClick={handleAddFaq} className="w-full h-11"><Plus className="w-4 h-4 mr-2" /> Add FAQ to Registry</Button>
-                </div>
-
-                <div className="space-y-3">
-                  {faqs.map(faq => {
-                    const svc = services.find(s => s.id === faq.serviceId);
-                    return (
-                      <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg bg-background group hover:border-primary/50 transition-colors">
-                        <div className="max-w-[85%] space-y-1">
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="text-[9px]">Order {faq.order}</Badge>
-                            <Badge variant="secondary" className="text-[9px] bg-primary/5 text-primary">
-                              {svc ? svc.title.en : 'General FAQ'}
-                            </Badge>
-                          </div>
-                          <p className="font-bold text-sm text-primary">{faq.question.en}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-2">{faq.answer.en}</p>
-                        </div>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="opacity-0 group-hover:opacity-100 transition-opacity" 
-                          onClick={() => { localStore.deleteFaq(faq.id); setFaqs(localStore.getFaqs()); }}
+            <div className="space-y-8">
+              {/* FAQ Management Form */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Manage FAQs</CardTitle>
+                  <CardDescription>Associate questions with specific bank services or keep them general.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4 border p-6 rounded-lg bg-muted/20">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase text-muted-foreground">Associated Service</label>
+                        <select 
+                          className="w-full h-10 px-3 py-2 text-sm bg-background border rounded-md"
+                          value={newFaq.serviceId} 
+                          onChange={e => setNewFaq({ ...newFaq, serviceId: e.target.value })}
                         >
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
+                          <option value="general">General / Global FAQ</option>
+                          {infoServices.map(s => (
+                            <option key={s.id} value={s.id}>{s.title.en}</option>
+                          ))}
+                        </select>
                       </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase text-muted-foreground">Sort Order</label>
+                        <Input type="number" placeholder="0" value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
+                      </div>
+                    </div>
+                    
+                    <Input placeholder="Enter the Question (English)" value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
+                    <Textarea placeholder="Enter the Answer (English)" value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
+                    
+                    <Button onClick={handleAddFaq} className="w-full h-11"><Plus className="w-4 h-4 mr-2" /> Add FAQ to Registry</Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {faqs.map(faq => {
+                      const svc = services.find(s => s.id === faq.serviceId);
+                      return (
+                        <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg bg-background group hover:border-primary/50 transition-colors">
+                          <div className="max-w-[85%] space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="text-[9px]">Order {faq.order}</Badge>
+                              <Badge variant="secondary" className="text-[9px] bg-primary/5 text-primary">
+                                {svc ? svc.title.en : 'General FAQ'}
+                              </Badge>
+                            </div>
+                            <p className="font-bold text-sm text-primary">{faq.question.en}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-2">{faq.answer.en}</p>
+                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="opacity-0 group-hover:opacity-100 transition-opacity" 
+                            onClick={() => { localStore.deleteFaq(faq.id); setFaqs(localStore.getFaqs()); }}
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* User Inquiries Section */}
+              <Card className="border-accent/30 bg-accent/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><MessageCircleQuestion className="w-5 h-5 text-accent"/> {t.userQuestions}</CardTitle>
+                  <CardDescription>Questions sent by users from the chatbot that need your response.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {userQuestions.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm italic">No pending user questions.</div>
+                  ) : (
+                    <div className="space-y-4">
+                      {userQuestions.map(q => (
+                        <Card key={q.id} className="bg-background">
+                          <CardContent className="p-6 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <Badge variant="outline" className="text-[9px]"><Clock className="w-2.5 h-2.5 mr-1"/> {new Date(q.timestamp).toLocaleDateString()}</Badge>
+                                  <Badge className="text-[9px] bg-accent/10 text-accent uppercase">Pending Inquiry</Badge>
+                                </div>
+                                <p className="font-bold text-sm text-primary">" {q.message} "</p>
+                              </div>
+                            </div>
+
+                            {answeringQuestion?.id === q.id ? (
+                              <div className="space-y-3 pt-2 border-t">
+                                <Textarea 
+                                  placeholder="Type your response here..." 
+                                  value={questionAnswer} 
+                                  onChange={e => setQuestionAnswer(e.target.value)} 
+                                  className="min-h-[100px] text-xs"
+                                />
+                                <div className="flex gap-2">
+                                  <Button size="sm" className="flex-1 gap-2" onClick={() => handleConvertToFaq(q)}>
+                                    <Plus className="w-3 h-3"/> {t.convertToFaq}
+                                  </Button>
+                                  <Button size="sm" variant="outline" className="flex-1 gap-2" onClick={() => handleReplyOnly(q.id)}>
+                                    <CheckCircle className="w-3 h-3"/> {t.markAnswered}
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setAnsweringQuestion(null)}>Cancel</Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex justify-end pt-2 border-t">
+                                <Button size="sm" variant="outline" className="gap-2" onClick={() => setAnsweringQuestion(q)}>
+                                  <MessageSquare className="w-3 h-3"/> Answer Question
+                                </Button>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="services">
@@ -553,7 +643,7 @@ export default function AdminPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {notifications.map((n: any) => (
+                      {notifications.filter(n => n.type !== 'User FAQ' || n.status === 'resolved').map((n: any) => (
                         <TableRow key={n.id}>
                           <TableCell className="text-[10px] whitespace-nowrap">
                             {new Date(n.timestamp).toLocaleDateString()}<br/>
