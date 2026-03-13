@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,6 @@ import {
   orderBy,
   serverTimestamp
 } from 'firebase/firestore';
-import { localStore } from '@/lib/localStore';
 import {
   Table,
   TableBody,
@@ -48,8 +47,6 @@ import {
   ArrowLeft,
   Settings2,
   Database,
-  Globe,
-  LayoutDashboard,
   ShieldCheck,
   FileText,
   Link as LinkIcon,
@@ -85,21 +82,29 @@ export default function AdminPage() {
   const t = UI_STRINGS[adminLanguage];
 
   // Firestore Queries
-  const faqsQuery = query(collection(db!, 'faqs'), orderBy('order', 'asc'));
+  const faqsQuery = useMemo(() => query(collection(db!, 'faqs'), orderBy('order', 'asc')), [db]);
   const { data: faqs, loading: faqsLoading } = useCollection(faqsQuery);
 
   const { data: aboutUs, loading: aboutLoading } = useDoc(doc(db!, 'config', 'aboutUs'));
 
-  const ratesQuery = query(collection(db!, 'exchangeRates'), orderBy('currency', 'asc'));
+  const ratesQuery = useMemo(() => query(collection(db!, 'exchangeRates'), orderBy('currency', 'asc')), [db]);
   const { data: rates, loading: ratesLoading } = useCollection(ratesQuery);
 
   const { data: rateConfig } = useDoc(doc(db!, 'config', 'exchangeRate'));
 
-  const notificationsQuery = query(collection(db!, 'notifications'), orderBy('timestamp', 'desc'));
+  const notificationsQuery = useMemo(() => query(collection(db!, 'notifications'), orderBy('timestamp', 'desc')), [db]);
   const { data: notifications, loading: notifLoading } = useCollection(notificationsQuery);
 
-  const servicesQuery = query(collection(db!, 'services'), orderBy('category', 'asc'));
+  const servicesQuery = useMemo(() => query(collection(db!, 'services'), orderBy('category', 'asc')), [db]);
   const { data: services, loading: servicesLoading } = useCollection(servicesQuery);
+
+  // Dynamic KYC Logic
+  const [additionalKyc, setAdditionalKyc] = useState<string[]>([]);
+  const allAvailableKyc = useMemo(() => {
+    const fromServices = services?.flatMap(s => (s as any).kycRequirements || []) || [];
+    const combined = [...DEFAULT_KYC, ...additionalKyc, ...fromServices];
+    return Array.from(new Set(combined)).filter(Boolean);
+  }, [services, additionalKyc]);
 
   // Form States
   const [newFaq, setNewFaq] = useState({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
@@ -111,7 +116,7 @@ export default function AdminPage() {
     titleAm: '', 
     contentEn: '',
     contentAm: '',
-    category: SERVICE_CATEGORIES[1], // Default to Self Service for testing
+    category: SERVICE_CATEGORIES[1],
     kyc: [] as string[],
     dataSource: 'manual' as const,
     apiUrl: ''
@@ -133,7 +138,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      const docRef = await addDoc(collection(db!, 'faqs'), {
+      await addDoc(collection(db!, 'faqs'), {
         question: { en: newFaq.qEn, am: newFaq.qAm },
         answer: { en: newFaq.aEn, am: newFaq.aAm },
         order: Number(newFaq.order)
@@ -147,7 +152,7 @@ export default function AdminPage() {
 
   const handleUpdateAbout = async () => {
     try {
-      setDoc(doc(db!, 'config', 'aboutUs'), {
+      await setDoc(doc(db!, 'config', 'aboutUs'), {
         content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
       }, { merge: true });
       toast({ title: "About Us Updated" });
@@ -196,12 +201,21 @@ export default function AdminPage() {
   };
 
   const addCustomKyc = () => {
-    if (!customKycName.trim()) return;
-    if (newService.kyc.includes(customKycName.trim())) {
-      toast({ variant: "destructive", title: "Step already exists" });
+    const val = customKycName.trim();
+    if (!val) return;
+    
+    // Check if it already exists in the global list
+    if (allAvailableKyc.includes(val)) {
+      if (!newService.kyc.includes(val)) {
+        setNewService(prev => ({ ...prev, kyc: [...prev.kyc, val] }));
+      }
+      setCustomKycName('');
       return;
     }
-    setNewService({ ...newService, kyc: [...newService.kyc, customKycName.trim()] });
+
+    // Add to session list so it's immediately selectable for future services
+    setAdditionalKyc(prev => [...prev, val]);
+    setNewService(prev => ({ ...prev, kyc: [...prev.kyc, val] }));
     setCustomKycName('');
   };
 
@@ -304,48 +318,6 @@ export default function AdminPage() {
             <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> {t.notifyUs}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="faqs">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t.faqs}</CardTitle>
-                <CardDescription>{t.manageBotContent}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
-                  <div className="space-y-4">
-                    <h3 className="font-bold text-sm text-primary underline">{t.english}</h3>
-                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
-                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
-                  </div>
-                  <div className="space-y-4">
-                    <h3 className="font-bold text-sm text-primary underline">{t.amharic}</h3>
-                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({ ...newFaq, qAm: e.target.value })} />
-                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({ ...newFaq, aAm: e.target.value })} />
-                  </div>
-                  <div className="md:col-span-2 flex gap-4 items-end">
-                    <div className="flex-1 space-y-2">
-                      <label className="text-xs font-bold">{t.order}</label>
-                      <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
-                    </div>
-                    <Button onClick={handleAddFaq} className="gap-2 h-10 px-8"><Plus className="w-4 h-4" /> {t.add}</Button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {faqsLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : faqs?.map(faq => (
-                    <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
-                      <div>
-                        <p className="font-semibold text-sm">{faq.question?.[adminLanguage] || faq.question?.['en']}</p>
-                        <p className="text-xs text-muted-foreground">{faq.answer?.[adminLanguage]?.substring(0, 100) || faq.answer?.['en']?.substring(0, 100)}...</p>
-                      </div>
-                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
           <TabsContent value="services">
             <Card>
               <CardHeader>
@@ -390,14 +362,14 @@ export default function AdminPage() {
                     {newService.category === 'Self Service' ? (
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold flex items-center gap-2 text-primary"><ShieldCheck className="w-4 h-4"/> Sequential Security Steps</label>
-                          <p className="text-[10px] text-muted-foreground italic">Select defaults or add custom steps in the order you want the bot to ask.</p>
+                          <label className="text-xs font-bold flex items-center gap-2 text-primary"><ShieldCheck className="w-4 h-4"/> Authentication Sequence</label>
+                          <p className="text-[10px] text-muted-foreground italic">Select steps in the order you want the bot to prompt the user.</p>
                           
-                          <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background max-h-[250px] overflow-y-auto">
-                            {/* Default Steps */}
+                          <div className="grid grid-cols-1 gap-2 p-4 border rounded-md bg-background max-h-[300px] overflow-y-auto">
+                            {/* Unified Steps List */}
                             <div className="space-y-2 mb-4">
-                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Default Prompts</p>
-                              {DEFAULT_KYC.map(k => (
+                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Available Security Steps</p>
+                              {allAvailableKyc.map(k => (
                                 <div key={k} className="flex items-center justify-between border-b last:border-0 pb-1">
                                   <div className="flex items-center space-x-2">
                                     <Checkbox 
@@ -421,27 +393,19 @@ export default function AdminPage() {
                               ))}
                             </div>
 
-                            {/* Custom Steps Manager */}
+                            {/* Add Custom Step - Once added, it becomes part of the list above */}
                             <div className="space-y-3 pt-3 border-t">
-                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Custom Prompts</p>
+                              <p className="text-[9px] font-bold text-muted-foreground uppercase">Add New Step Type</p>
                               <div className="flex gap-2">
                                 <Input 
-                                  placeholder="Step Name (e.g. Employee ID)" 
+                                  placeholder="e.g. Reference No" 
                                   value={customKycName} 
                                   onChange={e => setCustomKycName(e.target.value)}
                                   className="h-8 text-xs"
                                 />
-                                <Button size="sm" onClick={addCustomKyc} className="h-8 px-3"><Plus className="w-3 h-3"/></Button>
-                              </div>
-                              
-                              <div className="flex flex-wrap gap-2">
-                                {newService.kyc.filter(k => !DEFAULT_KYC.includes(k)).map(custom => (
-                                  <Badge key={custom} variant="outline" className="gap-1.5 h-6 px-2 bg-primary/5 border-primary/20">
-                                    {custom}
-                                    <X className="w-3 h-3 cursor-pointer hover:text-destructive" onClick={() => removeKycStep(custom)} />
-                                    <span className="text-[8px] opacity-50 ml-1">#{newService.kyc.indexOf(custom) + 1}</span>
-                                  </Badge>
-                                ))}
+                                <Button size="sm" onClick={addCustomKyc} className="h-8 px-3" title="Add to available steps">
+                                  <Plus className="w-3 h-3"/>
+                                </Button>
                               </div>
                             </div>
                           </div>
@@ -471,7 +435,7 @@ export default function AdminPage() {
                         <div className="h-px flex-1 bg-border" />
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {services?.filter(s => s.category === cat).map(service => (
+                        {services?.filter(s => (s as any).category === cat).map(service => (
                           <div key={service.id} className="flex flex-col p-4 border rounded-xl hover:bg-muted/5 transition-all group relative overflow-hidden">
                             <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
                               <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive hover:bg-destructive/10">
@@ -479,41 +443,79 @@ export default function AdminPage() {
                               </Button>
                             </div>
                             <div className="flex items-center gap-2 mb-2">
-                              <p className="font-bold text-sm text-primary">{service.title?.[adminLanguage] || service.title?.en}</p>
+                              <p className="font-bold text-sm text-primary">{(service as any).title?.[adminLanguage] || (service as any).title?.en}</p>
                             </div>
                             
-                            {service.category === 'Self Service' ? (
+                            {(service as any).category === 'Self Service' ? (
                                 <div className="space-y-2">
                                   <div className="flex gap-1 flex-wrap">
-                                    {service.kycRequirements?.map((k: string, idx: number) => (
+                                    {(service as any).kycRequirements?.map((k: string, idx: number) => (
                                       <Badge key={k} variant="secondary" className="text-[8px] px-1.5 h-4 uppercase bg-accent/10 text-accent border-accent/20">
                                         {idx + 1}. {k}
                                       </Badge>
                                     ))}
-                                    {(!service.kycRequirements || service.kycRequirements.length === 0) && (
+                                    {(!(service as any).kycRequirements || (service as any).kycRequirements.length === 0) && (
                                       <span className="text-[10px] text-muted-foreground italic">No security required</span>
                                     )}
                                   </div>
-                                  {service.apiUrl && (
+                                  {(service as any).apiUrl && (
                                     <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground bg-muted/30 p-1.5 rounded border">
                                       <LinkIcon className="w-3 h-3"/>
-                                      <span className="truncate">{service.apiUrl}</span>
+                                      <span className="truncate">{(service as any).apiUrl}</span>
                                     </div>
                                   )}
                                 </div>
                             ) : (
                                 <p className="text-[10px] text-muted-foreground line-clamp-3 bg-muted/10 p-2 rounded italic">
-                                  {service.manualContent?.[adminLanguage] || service.manualContent?.en || "No direct content configured."}
+                                  {(service as any).manualContent?.[adminLanguage] || (service as any).manualContent?.en || "No direct content configured."}
                                 </p>
                             )}
                           </div>
                         ))}
-                        {services?.filter(s => s.category === cat).length === 0 && (
-                          <div className="md:col-span-2 py-8 text-center border-2 border-dashed rounded-xl bg-muted/5 text-muted-foreground text-xs italic">
-                            No services added in this category yet.
-                          </div>
-                        )}
                       </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ... other tabs (faqs, about, rates, notifications) remain the same ... */}
+          <TabsContent value="faqs">
+            <Card>
+              <CardHeader>
+                <CardTitle>{t.faqs}</CardTitle>
+                <CardDescription>{t.manageBotContent}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-sm text-primary underline">{t.english}</h3>
+                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
+                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
+                  </div>
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-sm text-primary underline">{t.amharic}</h3>
+                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({ ...newFaq, qAm: e.target.value })} />
+                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({ ...newFaq, aAm: e.target.value })} />
+                  </div>
+                  <div className="md:col-span-2 flex gap-4 items-end">
+                    <div className="flex-1 space-y-2">
+                      <label className="text-xs font-bold">{t.order}</label>
+                      <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
+                    </div>
+                    <Button onClick={handleAddFaq} className="gap-2 h-10 px-8"><Plus className="w-4 h-4" /> {t.add}</Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {faqsLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : faqs?.map(faq => (
+                    <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
+                      <div>
+                        <p className="font-semibold text-sm">{(faq as any).question?.[adminLanguage] || (faq as any).question?.['en']}</p>
+                        <p className="text-xs text-muted-foreground">{(faq as any).answer?.[adminLanguage]?.substring(0, 100) || (faq as any).answer?.['en']?.substring(0, 100)}...</p>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
                   ))}
                 </div>
@@ -625,11 +627,11 @@ export default function AdminPage() {
                   <TableBody>
                     {notifLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : notifications?.map(n => (
                       <TableRow key={n.id}>
-                        <TableCell className="text-xs">{n.timestamp?.toDate().toLocaleString()}</TableCell>
-                        <TableCell><Badge variant="outline">{n.type}</Badge></TableCell>
-                        <TableCell className="text-sm">{n.message}</TableCell>
+                        <TableCell className="text-xs">{(n as any).timestamp?.toDate().toLocaleString()}</TableCell>
+                        <TableCell><Badge variant="outline">{(n as any).type}</Badge></TableCell>
+                        <TableCell className="text-sm">{(n as any).message}</TableCell>
                         <TableCell>
-                          <Badge variant={n.status === 'new' ? 'default' : 'secondary'}>{n.status}</Badge>
+                          <Badge variant={(n as any).status === 'new' ? 'default' : 'secondary'}>{(n as any).status}</Badge>
                         </TableCell>
                       </TableRow>
                     ))}

@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "BankingService": {
@@ -18,10 +17,9 @@
         "kycRequirements": {
           "type": "array",
           "items": {
-            "type": "string",
-            "enum": ["account", "phone", "pin", "otp", "document"]
+            "type": "string"
           },
-          "description": "Sequential steps for authentication (Self Service only)"
+          "description": "Sequential steps for authentication (Self Service only). Can be standard (account, pin) or custom prompts."
         },
         "dataSource": {
           "type": "string",
