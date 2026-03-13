@@ -1,10 +1,9 @@
-
 'use server';
 /**
- * @fileOverview A Genkit flow that utilizes OpenRouter's reasoning models to analyze banking queries.
+ * @fileOverview A Genkit flow that utilizes OpenRouter to analyze banking queries.
  * 
  * This flow injects real-time banking context (FAQs, rates, etc.) into the AI prompt
- * and uses OpenRouter's reasoning capabilities to provide accurate, multi-turn answers.
+ * and uses OpenRouter's capabilities to provide accurate, multi-turn answers.
  */
 
 import { ai } from '@/ai/genkit';
@@ -60,15 +59,14 @@ Exchange Rates: ${JSON.stringify(input.contextData?.rates || [])}
 About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank is a leading bank in Ethiopia.')}
 `;
 
-  // Prepare messages for OpenRouter, preserving reasoning_details for the model
-  // Use a fallback for history to avoid "Cannot read properties of undefined (reading 'map')"
+  // Prepare messages for OpenRouter.
+  // We strip reasoning_details from the input history as most models only accept role and content.
   const history = input.history || [];
   const messages = [
     { role: 'system', content: systemPrompt },
     ...history.map(m => ({
       role: m.role,
-      content: m.content,
-      ...(m.reasoning_details ? { reasoning_details: m.reasoning_details } : {})
+      content: m.content
     })),
     { role: 'user', content: input.query }
   ];
@@ -78,14 +76,21 @@ About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank
       method: "POST",
       headers: {
         "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://nib-bank-assistant.local", // Optional: Identification for OpenRouter
+        "X-Title": "Nib Assistant"
       },
       body: JSON.stringify({
         "model": "openai/gpt-oss-120b:free",
         "messages": messages,
-        "reasoning": { "enabled": true }
+        // Removed explicit reasoning config to avoid 400 errors on models that don't support the schema
       })
     });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`OpenRouter API error: ${response.status} ${errorText}`);
+    }
 
     const result = await response.json();
     
@@ -100,7 +105,7 @@ About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank
       reasoning_details: assistantMessage.reasoning_details || null
     };
   } catch (error) {
-    console.error("OpenRouter Error:", error);
+    // Return a graceful fallback if synthesis fails
     return {
       content: input.language === 'am' ? "ይቅርታ፣ ቴክኒካዊ ችግር አጋጥሞኛል። እባክዎ ቆይተው ይሞክሩ።" : "I apologize, I'm experiencing some technical difficulties. Please try again later.",
     };

@@ -85,15 +85,27 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
     } else if (type === 'aboutUs') {
       const currentAbout = localStore.getAboutUs();
+      const rawContent = currentAbout?.content?.en || "Nib International Bank is a leading bank in Ethiopia.";
+      
       setIsTyping(true);
-      // Use AI to synthesize the About Us content in the user's language
-      const result = await analyzeBankingQuery({ 
-        query: "Tell me about Nib International Bank based on the current context.", 
-        language, 
-        contextData: { aboutUs: currentAbout?.content?.en || "Nib International Bank is a leading bank in Ethiopia." } 
-      });
-      addMessage(result.content, 'bot', null, result.reasoning_details);
-      setIsTyping(false);
+      try {
+        const result = await analyzeBankingQuery({ 
+          query: "Tell me about Nib International Bank based on the current context.", 
+          language, 
+          contextData: { aboutUs: rawContent } 
+        });
+        
+        // If AI returned a generic error, fallback to raw content
+        if (result.content.includes("I apologize") || result.content.includes("ይቅርታ")) {
+          addMessage(rawContent, 'bot');
+        } else {
+          addMessage(result.content, 'bot', null, result.reasoning_details);
+        }
+      } catch (e) {
+        addMessage(rawContent, 'bot');
+      } finally {
+        setIsTyping(false);
+      }
     } else if (type === 'notify') {
       setReportingMode(true);
       const config = localStore.getNotifyConfig();
@@ -191,6 +203,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     } catch (e) {
       addMessage("Technical issue encountered. Please try again later.", 'bot');
     } finally {
+      scrollToBottom();
       setIsTyping(false);
     }
   };
