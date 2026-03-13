@@ -6,8 +6,6 @@ import { ChatMessage, MessageType } from '@/components/chat/message-bubble';
 import { ChatInput } from '@/components/chat/chat-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { analyzeBankingQuery } from '@/ai/flows/nib-ai-analysis-flow';
-import { branchContactLocator } from '@/ai/flows/branch-contact-locator-flow';
-import { getServiceApplicationGuidance } from '@/ai/flows/service-application-guidance';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2 } from 'lucide-react';
 import { localStore } from '@/lib/localStore';
@@ -28,16 +26,21 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [rates, setRates] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
 
-  useEffect(() => {
+  const loadLocalData = () => {
     setFaqs(localStore.getFaqs());
     setAboutUs(localStore.getAboutUs());
     setRates(localStore.getRates());
     setServices(localStore.getServices());
+  };
+
+  useEffect(() => {
+    loadLocalData();
+    window.addEventListener('storage', loadLocalData);
+    return () => window.removeEventListener('storage', loadLocalData);
   }, []);
 
   const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
   const [kycStepIndex, setKycStepIndex] = useState<number>(0);
-  const [authData, setAuthData] = useState<Record<string, string>>({});
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const t = UI_STRINGS[language];
@@ -46,41 +49,63 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   useEffect(scrollToBottom, [messages, isTyping]);
 
   const addMessage = (content: string, role: 'user' | 'bot', data?: any, reasoning_details?: any) => {
-    setMessages((prev) => [...prev, { id: Math.random().toString(36).substr(2, 9), content, role, timestamp: new Date(), data, reasoning_details }]);
+    setMessages((prev) => [...prev, { 
+      id: Math.random().toString(36).substr(2, 9), 
+      content, 
+      role, 
+      timestamp: new Date(), 
+      data, 
+      reasoning_details 
+    }]);
   };
 
   const showContext = async (type: string, query: string, payload?: any) => {
     setActiveAuthService(null);
+    setKycStepIndex(0);
+
     if (type === 'faqs') {
-      addMessage(t.faqs, 'bot', { type: 'faq', faqs: faqs });
+      const currentFaqs = localStore.getFaqs();
+      addMessage(t.faqs, 'bot', { type: 'faq', faqs: currentFaqs });
     } else if (type === 'exchangeRates') {
-      addMessage(t.exchangeRate, 'bot', { type: 'table', rates: rates });
+      const currentRates = localStore.getRates();
+      addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
     } else if (type === 'aboutUs') {
+      const currentAbout = localStore.getAboutUs();
       setIsTyping(true);
-      const result = await analyzeBankingQuery({ query: "Tell me about Nib Bank.", language, contextData: { aboutUs: aboutUs?.content?.en } });
+      const result = await analyzeBankingQuery({ 
+        query: "Tell me about Nib Bank in detail.", 
+        language, 
+        contextData: { aboutUs: currentAbout?.content?.en } 
+      });
       addMessage(result.content, 'bot');
       setIsTyping(false);
     } else if (type === 'service') {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
         setIsTyping(true);
-        const result = await analyzeBankingQuery({ query: `Provide information about ${svc.title.en} based on this content: ${svc.manualContent?.en}`, language });
-        addMessage(result.content, 'bot');
+        // Display rich text content directly
+        addMessage(`### ${svc.title.en}`, 'bot');
+        addMessage(svc.manualContent?.en || "No details available for this service.", 'bot');
         setIsTyping(false);
       } else if (svc.category === 'Self Service') {
         if (svc.kycRequirements?.length > 0) {
           setActiveAuthService(svc);
           setKycStepIndex(0);
-          const step = svc.kycRequirements[0];
-          addMessage(t.kycPrompts[step as keyof typeof t.kycPrompts] || `Please provide your ${step}:`, 'bot');
+          const firstStep = svc.kycRequirements[0];
+          addMessage(t.kycPrompts[firstStep as keyof typeof t.kycPrompts] || `Please provide your ${firstStep}:`, 'bot');
         } else {
-          addMessage(`Service '${svc.title.en}' activated.`, 'bot');
+          addMessage(`Service '${svc.title.en}' activated. Processing request...`, 'bot');
+          setTimeout(() => {
+            addMessage(language === 'en' ? "Request successfully processed." : "ጥያቄው በተሳካ ሁኔታ ተከናውኗል።", 'bot');
+          }, 1500);
         }
       }
     }
   };
 
-  useEffect(() => { if (sidebarAction) showContext(sidebarAction.type, sidebarAction.query, sidebarAction.payload); }, [sidebarAction]);
+  useEffect(() => { 
+    if (sidebarAction) showContext(sidebarAction.type, sidebarAction.query, sidebarAction.payload); 
+  }, [sidebarAction]);
 
   const handleSendMessage = async (queryText: string) => {
     if (!queryText.trim()) return;
@@ -88,33 +113,45 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setIsTyping(true);
 
     try {
+      // Handle active KYC authentication flow
       if (activeAuthService) {
         const steps = activeAuthService.kycRequirements;
         if (kycStepIndex + 1 < steps.length) {
-          setKycStepIndex(p => p + 1);
-          const next = steps[kycStepIndex + 1];
-          addMessage(t.kycPrompts[next as keyof typeof t.kycPrompts] || `Please provide your ${next}:`, 'bot');
+          const nextStepIndex = kycStepIndex + 1;
+          setKycStepIndex(nextStepIndex);
+          const nextStep = steps[nextStepIndex];
+          addMessage(t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || `Please provide your ${nextStep}:`, 'bot');
         } else {
-          addMessage(language === 'en' ? "Verification complete. Request processed." : "ማረጋገጫ ተጠናቋል። ጥያቄው ተከናውኗል።", 'bot');
+          // All steps complete
+          addMessage(language === 'en' 
+            ? "Identity verified. Your request for '" + activeAuthService.title.en + "' is being fulfilled." 
+            : "ማንነትዎ ተረጋግጧል። ለ'" + activeAuthService.title.en + "' ያቀረቡት ጥያቄ እየተከናወነ ነው።", 'bot');
+          
+          if (activeAuthService.apiUrl) {
+            addMessage(`_Simulating API call to: ${activeAuthService.apiUrl}_`, 'bot');
+          }
+          
           setActiveAuthService(null);
+          setKycStepIndex(0);
         }
         setIsTyping(false);
         return;
       }
 
+      // Standard AI analysis for general queries
       const result = await analyzeBankingQuery({
         query: queryText,
         history: messages.map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content })),
         language,
         contextData: { 
-          faqs: faqs.map(f => ({ q: f.question.en, a: f.answer.en })), 
-          rates: rates, 
-          aboutUs: aboutUs?.content?.en 
+          faqs: localStore.getFaqs().map(f => ({ q: f.question.en, a: f.answer.en })), 
+          rates: localStore.getRates(), 
+          aboutUs: localStore.getAboutUs()?.content?.en 
         }
       });
       addMessage(result.content, 'bot', null, result.reasoning_details);
     } catch (e) {
-      addMessage("An error occurred. Please try again.", 'bot');
+      addMessage("I apologize, I'm having trouble processing your request. Please try again or visit a branch.", 'bot');
     } finally {
       setIsTyping(false);
     }
@@ -125,7 +162,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       <ScrollArea className="flex-1">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-[60vh] px-8 text-center space-y-6">
-            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-primary shadow-inner"><Building2 className="w-10 h-10" /></div>
+            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+              <Building2 className="w-10 h-10" />
+            </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-primary">{t.welcome}</h2>
               <p className="text-sm text-muted-foreground">{language === 'en' ? "How can I assist you today?" : "ዛሬ ምን ላግዝዎት እችላለሁ?"}</p>
@@ -137,7 +176,11 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
             {isTyping && (
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">N</div>
-                <div className="bg-card border rounded-2xl px-4 py-3 flex gap-1.5 items-center"><span className="typing-dot"></span><span className="typing-dot"></span><span className="typing-dot"></span></div>
+                <div className="bg-card border rounded-2xl px-4 py-3 flex gap-1.5 items-center">
+                  <span className="typing-dot"></span>
+                  <span className="typing-dot"></span>
+                  <span className="typing-dot"></span>
+                </div>
               </div>
             )}
             <div ref={scrollRef} />

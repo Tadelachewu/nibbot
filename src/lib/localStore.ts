@@ -28,7 +28,8 @@ const saveStore = (data: any) => {
 export const localStore = {
   // FAQs
   getFaqs(): FAQ[] {
-    const faqs = getStore().faqs || [];
+    const data = getStore();
+    const faqs = data.faqs || [];
     return faqs.sort((a: FAQ, b: FAQ) => (a.order || 0) - (b.order || 0));
   },
   addFaq(faq: Omit<FAQ, 'id'>) {
@@ -73,7 +74,8 @@ export const localStore = {
 
   // Services
   getServices(): Service[] {
-    return getStore().services || [];
+    const data = getStore();
+    return data.services || [];
   },
   addService(service: Omit<Service, 'id'>) {
     const data = getStore();
@@ -90,7 +92,8 @@ export const localStore = {
 
   // Notifications
   getNotifications(): Notification[] {
-    return getStore().notifications || [];
+    const data = getStore();
+    return data.notifications || [];
   },
   addNotification(notif: Omit<Notification, 'id' | 'timestamp' | 'status'>) {
     const data = getStore();

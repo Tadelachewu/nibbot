@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import {
   Building2,
   RefreshCcw,
@@ -23,17 +23,13 @@ import {
   SidebarMenuItem,
   SidebarMenuButton
 } from '@/components/ui/sidebar';
-import {
-  useCollection,
-  useFirestore
-} from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { localStore } from '@/lib/localStore';
 
 interface AppSidebarAction {
   type: 'exchangeRates' | 'notify' | 'faqs' | 'aboutUs' | 'service' | 'branch' | 'other' | 'bankServicesInfo' | 'selfService';
@@ -47,11 +43,19 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ language, onAction }: AppSidebarProps) {
-  const db = useFirestore();
+  const [services, setServices] = useState<any[]>([]);
   const t = UI_STRINGS[language];
 
-  const servicesQuery = useMemo(() => query(collection(db!, 'services'), orderBy('category', 'asc')), [db]);
-  const { data: services } = useCollection(servicesQuery);
+  // Fetch from localStore to ensure persistence in this session/prototyping phase
+  useEffect(() => {
+    const loadServices = () => {
+      setServices(localStore.getServices());
+    };
+    loadServices();
+    // Periodically sync or listen for storage events if needed
+    window.addEventListener('storage', loadServices);
+    return () => window.removeEventListener('storage', loadServices);
+  }, []);
 
   const bankInfoServices = useMemo(() => services?.filter(s => s.category === 'Bank Service Info') || [], [services]);
   const selfServices = useMemo(() => services?.filter(s => s.category === 'Self Service') || [], [services]);
@@ -72,10 +76,10 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
   ];
 
   const defaultItems = [
-    { icon: <RefreshCcw />, label: t.exchangeRate, query: "Latest Exchange Rates", type: 'exchangeRates' as const },
-    { icon: <Bell />, label: t.notifyUs, query: "Notify Bank", type: 'notify' as const },
-    { icon: <HelpCircle />, label: t.faqs, query: "Frequently Asked Questions", type: 'faqs' as const },
-    { icon: <Info />, label: t.aboutUs, query: "About Nib Bank", type: 'aboutUs' as const }
+    { icon: <RefreshCcw className="w-4 h-4" />, label: t.exchangeRate, query: "Latest Exchange Rates", type: 'exchangeRates' as const },
+    { icon: <Bell className="w-4 h-4" />, label: t.notifyUs, query: "Notify Bank", type: 'notify' as const },
+    { icon: <HelpCircle className="w-4 h-4" />, label: t.faqs, query: "Frequently Asked Questions", type: 'faqs' as const },
+    { icon: <Info className="w-4 h-4" />, label: t.aboutUs, query: "About Nib Bank", type: 'aboutUs' as const }
   ];
 
   return (
@@ -93,9 +97,9 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
       </SidebarHeader>
 
       <SidebarContent className="p-4 overflow-y-auto">
-        {/* Clickable Grouped Categories */}
+        {/* Dynamic Categorized Services */}
         {mainCategories.map((cat) => (
-          <Collapsible key={cat.label} className="mb-2">
+          <Collapsible key={cat.label} defaultOpen className="mb-2">
             <CollapsibleTrigger asChild>
               <SidebarMenuButton className="h-11 w-full justify-between hover:bg-primary/5 px-3">
                 <div className="flex items-center gap-3 font-bold text-primary">
@@ -107,7 +111,7 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
             </CollapsibleTrigger>
             <CollapsibleContent className="pl-6 space-y-1 mt-1 border-l-2 border-primary/10 ml-5">
               {cat.items.length === 0 ? (
-                <p className="text-[10px] text-muted-foreground italic py-2">Coming soon...</p>
+                <p className="text-[10px] text-muted-foreground italic py-2 pl-2">None configured...</p>
               ) : (
                 cat.items.map((item: any) => (
                   <SidebarMenuButton
@@ -126,7 +130,7 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
 
         <div className="my-6 border-t border-border/50" />
 
-        {/* Default Common Menu */}
+        {/* Global Common Menu */}
         <SidebarGroup>
           <SidebarGroupLabel className="px-2 pb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             {t.menu}
