@@ -14,6 +14,7 @@ type Service = {
   title: { en: string }; 
   category: string; 
   kycRequirements: string[]; 
+  kycPrompts?: Record<string, string>;
   dataSource: 'manual' | 'api';
   apiUrl?: string;
   manualContent?: { en: string };

@@ -58,6 +58,15 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     }]);
   };
 
+  const getStepPrompt = (service: any, stepName: string) => {
+    // 1. Try custom prompt from the service definition
+    if (service.kycPrompts && service.kycPrompts[stepName]) {
+      return service.kycPrompts[stepName];
+    }
+    // 2. Try standard localized prompt
+    return t.kycPrompts[stepName as keyof typeof t.kycPrompts] || `Please provide your ${stepName}:`;
+  };
+
   const showContext = async (type: string, query: string, payload?: any) => {
     setActiveAuthService(null);
     setKycStepIndex(0);
@@ -99,7 +108,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           setActiveAuthService(svc);
           setKycStepIndex(0);
           const firstStep = svc.kycRequirements[0];
-          addMessage(t.kycPrompts[firstStep as keyof typeof t.kycPrompts] || `Please provide your ${firstStep}:`, 'bot');
+          addMessage(getStepPrompt(svc, firstStep), 'bot');
         } else {
           addMessage(`Service '${svc.title.en}' activated. Processing request...`, 'bot');
           setTimeout(() => {
@@ -126,7 +135,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           const nextStepIndex = kycStepIndex + 1;
           setKycStepIndex(nextStepIndex);
           const nextStep = steps[nextStepIndex];
-          addMessage(t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || `Please provide your ${nextStep}:`, 'bot');
+          addMessage(getStepPrompt(activeAuthService, nextStep), 'bot');
         } else {
           addMessage(language === 'en' 
             ? "Identity verified. Your request for '" + activeAuthService.title.en + "' is being fulfilled." 
