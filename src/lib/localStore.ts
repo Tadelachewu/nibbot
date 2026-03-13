@@ -102,7 +102,7 @@ export const localStore = {
     saveStore(data);
   },
 
-  // Custom KYC Steps Registry
+  // Custom KYC Steps Registry (The Learned List)
   getKnownKycSteps(): string[] {
     const data = getStore();
     return data.knownKycSteps || [];

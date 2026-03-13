@@ -99,9 +99,8 @@ export default function AdminPage() {
 
   // Dynamically derive available KYC steps from defaults + existing services + globally known custom steps
   const allAvailableKyc = useMemo(() => {
-    const fromServices = services?.flatMap(s => s.kycRequirements || []) || [];
-    return Array.from(new Set([...DEFAULT_KYC, ...knownKycSteps, ...fromServices])).filter(Boolean);
-  }, [services, knownKycSteps]);
+    return Array.from(new Set([...DEFAULT_KYC, ...knownKycSteps])).filter(Boolean);
+  }, [knownKycSteps]);
 
   const handleAddFaq = () => {
     if (!newFaq.qEn || !newFaq.aEn) {
