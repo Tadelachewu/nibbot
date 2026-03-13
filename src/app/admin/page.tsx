@@ -70,7 +70,7 @@ export default function AdminPage() {
   const [knownKycSteps, setKnownKycSteps] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifyConfig, setNotifyConfig] = useState<any>(null);
-  const [rateConfig, setRateConfig] = useState<any>({ source: 'manual' });
+  const [rateConfig, setRateConfig] = useState<any>({ source: 'manual', mapping: { currencyKey: 'code', buyKey: 'buying', sellKey: 'selling' } });
 
   // Form States
   const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0, serviceId: 'general' });
@@ -185,12 +185,13 @@ export default function AdminPage() {
       toast({ variant: "destructive", title: "API URL is required" });
       return;
     }
-    // Simulation: In real app, this would be a fetch
     toast({ title: "Fetching sample response..." });
     setTimeout(() => {
+      const mk = rateConfig.mapping || { currencyKey: 'code', buyKey: 'buying', sellKey: 'selling' };
       setApiPreview([
-        { currency_code: "USD", rate_buy: "115.42", rate_sell: "117.72" },
-        { currency_code: "EUR", rate_buy: "121.34", rate_sell: "123.76" }
+        { [mk.currencyKey]: "USD", [mk.buyKey]: "115.4200", [mk.sellKey]: "117.7284", timestamp: new Date().toISOString() },
+        { [mk.currencyKey]: "EUR", [mk.buyKey]: "121.3400", [mk.sellKey]: "123.7668", timestamp: new Date().toISOString() },
+        { [mk.currencyKey]: "GBP", [mk.buyKey]: "145.2100", [mk.sellKey]: "148.1142", timestamp: new Date().toISOString() }
       ]);
     }, 1000);
   };

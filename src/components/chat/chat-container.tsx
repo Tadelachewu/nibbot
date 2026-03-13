@@ -97,23 +97,26 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       let currentRates = [];
 
       if (rateConfig.source === 'api') {
-        // Simulation of API fetch with mapping
         setIsTyping(true);
         try {
-          // In real app: const res = await fetch(rateConfig.apiUrl); const json = await res.json();
-          // We use simulated data for the prototype
+          // Simulation of API fetch based on current configuration
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          
+          const mk = rateConfig.mapping || { currencyKey: 'code', buyKey: 'buying', sellKey: 'selling' };
+          
+          // Using a Convincing Mock API response shape based on the configured mapping
           const mockData = [
-            { currency_code: "USD", rate_buy: "115.4200", rate_sell: "117.7284" },
-            { currency_code: "EUR", rate_buy: "121.3400", rate_sell: "123.7668" },
-            { currency_code: "GBP", rate_buy: "145.2100", rate_sell: "148.1142" }
+            { [mk.currencyKey]: "USD", [mk.buyKey]: "115.4200", [mk.sellKey]: "117.7284" },
+            { [mk.currencyKey]: "EUR", [mk.buyKey]: "121.3400", [mk.sellKey]: "123.7668" },
+            { [mk.currencyKey]: "GBP", [mk.buyKey]: "145.2100", [mk.sellKey]: "148.1142" },
+            { [mk.currencyKey]: "AED", [mk.buyKey]: "31.4200", [mk.sellKey]: "32.0484" },
+            { [mk.currencyKey]: "SAR", [mk.buyKey]: "30.7600", [mk.sellKey]: "31.3752" }
           ];
 
-          const mapping = rateConfig.mapping || { currencyKey: 'currency_code', buyKey: 'rate_buy', sellKey: 'rate_sell' };
-          
           currentRates = mockData.map(item => ({
-            currency: item[mapping.currencyKey as keyof typeof item],
-            buy: item[mapping.buyKey as keyof typeof item],
-            sell: item[mapping.sellKey as keyof typeof item]
+            currency: item[mk.currencyKey],
+            buy: item[mk.buyKey],
+            sell: item[mk.sellKey]
           }));
         } catch (e) {
           currentRates = localStore.getRates();

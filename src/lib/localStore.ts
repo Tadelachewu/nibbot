@@ -110,7 +110,16 @@ export const localStore = {
 
   // Rate Config
   getRateConfig(): RateConfig {
-    return getStore().rateConfig || { source: 'manual' };
+    const data = getStore();
+    return data.rateConfig || { 
+      source: 'api', 
+      apiUrl: 'https://api.nibbank.com/v1/exchange-rates/test',
+      mapping: {
+        currencyKey: 'code',
+        buyKey: 'buying',
+        sellKey: 'selling'
+      }
+    };
   },
   setRateConfig(config: RateConfig) {
     const data = getStore();
