@@ -1,6 +1,14 @@
 
-type FAQ = { id: string; question: { en: string }; answer: { en: string }; order: number };
+type FAQ = { 
+  id: string; 
+  question: { en: string }; 
+  answer: { en: string }; 
+  order: number;
+  serviceId?: string; 
+};
+
 type Rate = { id: string; currency: string; buy: string; sell: string; updatedAt: string };
+
 type Service = { 
   id: string; 
   title: { en: string }; 
@@ -10,6 +18,7 @@ type Service = {
   apiUrl?: string;
   manualContent?: { en: string };
 };
+
 type Notification = { id: string; message: string; type: string; timestamp: string; status: string };
 
 const STORAGE_KEY = 'nib_assistant_local_storage_v1';
@@ -27,9 +36,12 @@ const saveStore = (data: any) => {
 
 export const localStore = {
   // FAQs
-  getFaqs(): FAQ[] {
+  getFaqs(serviceId?: string): FAQ[] {
     const data = getStore();
-    const faqs = data.faqs || [];
+    let faqs = data.faqs || [];
+    if (serviceId) {
+      faqs = faqs.filter((f: FAQ) => f.serviceId === serviceId);
+    }
     return faqs.sort((a: FAQ, b: FAQ) => (a.order || 0) - (b.order || 0));
   },
   addFaq(faq: Omit<FAQ, 'id'>) {

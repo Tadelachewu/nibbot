@@ -64,8 +64,8 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setKycStepIndex(0);
 
     if (type === 'faqs') {
-      const currentFaqs = localStore.getFaqs();
-      addMessage(t.faqs, 'bot', { type: 'faq', faqs: currentFaqs });
+      const globalFaqs = localStore.getFaqs('general');
+      addMessage(t.faqs, 'bot', { type: 'faq', faqs: globalFaqs });
     } else if (type === 'exchangeRates') {
       const currentRates = localStore.getRates();
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
@@ -86,6 +86,13 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         // Display rich text content directly
         addMessage(`### ${svc.title.en}`, 'bot');
         addMessage(svc.manualContent?.en || "No details available for this service.", 'bot');
+        
+        // Fetch and display specific FAQs for this service
+        const serviceFaqs = localStore.getFaqs(svc.id);
+        if (serviceFaqs.length > 0) {
+          addMessage(language === 'en' ? "Related FAQs:" : "ተዛማጅ ጥያቄዎች፡", 'bot', { type: 'faq', faqs: serviceFaqs });
+        }
+        
         setIsTyping(false);
       } else if (svc.category === 'Self Service') {
         if (svc.kycRequirements?.length > 0) {
@@ -113,7 +120,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setIsTyping(true);
 
     try {
-      // Handle active KYC authentication flow
       if (activeAuthService) {
         const steps = activeAuthService.kycRequirements;
         if (kycStepIndex + 1 < steps.length) {
@@ -122,7 +128,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           const nextStep = steps[nextStepIndex];
           addMessage(t.kycPrompts[nextStep as keyof typeof t.kycPrompts] || `Please provide your ${nextStep}:`, 'bot');
         } else {
-          // All steps complete
           addMessage(language === 'en' 
             ? "Identity verified. Your request for '" + activeAuthService.title.en + "' is being fulfilled." 
             : "ማንነትዎ ተረጋግጧል። ለ'" + activeAuthService.title.en + "' ያቀረቡት ጥያቄ እየተከናወነ ነው።", 'bot');

@@ -33,7 +33,7 @@ import {
   ShieldCheck,
   FileText,
   Link as LinkIcon,
-  CheckCircle2
+  HelpCircle
 } from 'lucide-react';
 import {
   Select,
@@ -75,8 +75,14 @@ export default function AdminPage() {
     setNotifications(localStore.getNotifications());
   }, []);
 
+  // Filtered services for FAQ association
+  const infoServices = useMemo(() => 
+    services.filter(s => s.category === 'Bank Service Info'), 
+    [services]
+  );
+
   // Form States
-  const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0 });
+  const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0, serviceId: 'general' });
   const [editingAbout, setEditingAbout] = useState({ en: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
   const [customKycName, setCustomKycName] = useState('');
@@ -103,10 +109,11 @@ export default function AdminPage() {
     localStore.addFaq({
       question: { en: newFaq.qEn },
       answer: { en: newFaq.aEn },
-      order: Number(newFaq.order)
+      order: Number(newFaq.order),
+      serviceId: newFaq.serviceId
     });
     setFaqs(localStore.getFaqs());
-    setNewFaq({ qEn: '', aEn: '', order: 0 });
+    setNewFaq({ qEn: '', aEn: '', order: 0, serviceId: 'general' });
     toast({ title: "FAQ Added" });
   };
 
@@ -137,7 +144,6 @@ export default function AdminPage() {
       return;
     }
     
-    // Finalize KYC: ensure we don't save empty steps
     const cleanKyc = newService.category === 'Self Service' ? newService.kyc.filter(Boolean) : [];
 
     localStore.addService({
@@ -200,11 +206,80 @@ export default function AdminPage() {
             <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> Reports</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="faqs">
+            <Card>
+              <CardHeader>
+                <CardTitle>Manage FAQs</CardTitle>
+                <CardDescription>Associate questions with specific bank services for targeted customer information.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4 border p-6 rounded-lg bg-muted/20">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-muted-foreground">Associated Service</label>
+                      <Select 
+                        value={newFaq.serviceId} 
+                        onValueChange={val => setNewFaq({ ...newFaq, serviceId: val })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Service" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="general">General / Global FAQ</SelectItem>
+                          {infoServices.map(s => (
+                            <SelectItem key={s.id} value={s.id}>{s.title.en}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase text-muted-foreground">Sort Order</label>
+                      <Input type="number" placeholder="0" value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
+                    </div>
+                  </div>
+                  
+                  <Input placeholder="Enter the Question" value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
+                  <Textarea placeholder="Enter the Answer" value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
+                  
+                  <Button onClick={handleAddFaq} className="w-full h-11"><Plus className="w-4 h-4 mr-2" /> Add FAQ to Registry</Button>
+                </div>
+
+                <div className="space-y-3">
+                  {faqs.map(faq => {
+                    const svc = services.find(s => s.id === faq.serviceId);
+                    return (
+                      <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg bg-background group hover:border-primary/50 transition-colors">
+                        <div className="max-w-[85%] space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-[9px]">Order {faq.order}</Badge>
+                            <Badge variant="secondary" className="text-[9px] bg-primary/5 text-primary">
+                              {svc ? svc.title.en : 'General FAQ'}
+                            </Badge>
+                          </div>
+                          <p className="font-bold text-sm text-primary">{faq.question.en}</p>
+                          <p className="text-xs text-muted-foreground line-clamp-2">{faq.answer.en}</p>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="opacity-0 group-hover:opacity-100 transition-opacity" 
+                          onClick={() => { localStore.deleteFaq(faq.id); setFaqs(localStore.getFaqs()); }}
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="services">
             <Card>
               <CardHeader>
                 <CardTitle>Banking Services Configuration</CardTitle>
-                <CardDescription>All content is entered in English. Bot handles Amharic automatically.</CardDescription>
+                <CardDescription>Configure information resources or functional self-service tools.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-8">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 border p-6 rounded-lg bg-muted/20">
@@ -254,7 +329,7 @@ export default function AdminPage() {
                           ))}
                           <div className="flex gap-2 pt-3 mt-2 border-t">
                             <Input 
-                              placeholder="Add Custom Security Step..." 
+                              placeholder="Add Custom Step..." 
                               value={customKycName} 
                               onChange={e => setCustomKycName(e.target.value)} 
                               className="h-8 text-xs" 
@@ -275,7 +350,6 @@ export default function AdminPage() {
                             }} className="h-8 px-2"><Plus className="w-3 h-3"/></Button>
                           </div>
                         </div>
-                        <p className="text-[10px] text-muted-foreground italic">Steps are prompted to the user in the order selected above.</p>
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -287,7 +361,7 @@ export default function AdminPage() {
                         />
                       </div>
                     )}
-                    <Button onClick={handleAddService} className="w-full h-11 font-bold shadow-sm transition-all hover:translate-y-[-1px]"><Plus className="w-4 h-4 mr-2" /> Create Banking Service</Button>
+                    <Button onClick={handleAddService} className="w-full h-11 font-bold shadow-sm"><Plus className="w-4 h-4 mr-2" /> Create Banking Service</Button>
                   </div>
                 </div>
 
@@ -318,48 +392,12 @@ export default function AdminPage() {
                                 </Badge>
                               ))}
                             </div>
-                            {s.apiUrl && <div className="text-[9px] text-muted-foreground truncate border-t pt-1 flex items-center gap-1"><LinkIcon className="w-2 h-2"/> {s.apiUrl}</div>}
                           </div>
                         ) : (
                           <div className="text-[10px] text-muted-foreground line-clamp-3 mt-1 bg-muted/30 p-2 rounded" dangerouslySetInnerHTML={{ __html: s.manualContent?.en }} />
                         )}
                       </CardContent>
                     </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="faqs">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t.faqs}</CardTitle>
-                <CardDescription>Enter FAQs in English only. AI will translate for users.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4 border p-6 rounded-lg bg-muted/20">
-                  <Input placeholder="Question" value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
-                  <Textarea placeholder="Answer" value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
-                  <div className="flex gap-4">
-                    <Input type="number" placeholder="Order" value={newFaq.order} className="w-32" onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
-                    <Button onClick={handleAddFaq} className="flex-1"><Plus className="w-4 h-4 mr-2" /> Add FAQ</Button>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  {faqs.map(faq => (
-                    <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg bg-background group">
-                      <div className="max-w-[85%]">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="outline" className="text-[9px]">#{faq.order}</Badge>
-                          <p className="font-bold text-sm text-primary">{faq.question.en}</p>
-                        </div>
-                        <p className="text-xs text-muted-foreground line-clamp-2">{faq.answer.en}</p>
-                      </div>
-                      <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => { localStore.deleteFaq(faq.id); setFaqs(localStore.getFaqs()); }}>
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </div>
                   ))}
                 </div>
               </CardContent>
