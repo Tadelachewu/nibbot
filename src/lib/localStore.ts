@@ -1,106 +1,107 @@
 
-type FAQ = { id: string; question: any; answer: any; order?: number };
-type Rate = { id: string; currency: string; buy: string; sell: string };
-type Service = { id: string; title: any; category?: string; kycRequirements?: string[]; manualContent?: any };
+type FAQ = { id: string; question: { en: string }; answer: { en: string }; order: number };
+type Rate = { id: string; currency: string; buy: string; sell: string; updatedAt: string };
+type Service = { 
+  id: string; 
+  title: { en: string }; 
+  category: string; 
+  kycRequirements: string[]; 
+  dataSource: 'manual' | 'api';
+  apiUrl?: string;
+  manualContent?: { en: string };
+};
+type Notification = { id: string; message: string; type: string; timestamp: string; status: string };
 
-const STORAGE_KEY = 'nibbot_local_data_v1';
+const STORAGE_KEY = 'nib_assistant_local_storage_v1';
 
-function read(): any {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-        return {};
-    }
-}
-
-function write(obj: any) {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
-    } catch (e) {
-        // ignore
-    }
-}
-
-export const localStore = {
-    getAll() {
-        return read();
-    },
-    getFaqs(): FAQ[] {
-        return read().faqs || [];
-    },
-    addFaq(faq: Omit<FAQ, 'id'>) {
-        const data = read();
-        const id = (faq as any).id || 'local-faq-' + Date.now();
-        data.faqs = data.faqs || [];
-        data.faqs.push({ ...faq, id });
-        write(data);
-        return id;
-    },
-    deleteFaq(id: string) {
-        const data = read();
-        data.faqs = (data.faqs || []).filter((f: any) => f.id !== id);
-        write(data);
-    },
-    getAbout() {
-        return read().aboutUs || null;
-    },
-    setAbout(content: any) {
-        const data = read();
-        data.aboutUs = { content };
-        write(data);
-    },
-    getRates(): Rate[] {
-        return read().rates || [];
-    },
-    addRate(rate: Omit<Rate, 'id'>) {
-        const data = read();
-        const id = (rate as any).id || 'local-rate-' + Date.now();
-        data.rates = data.rates || [];
-        data.rates.push({ ...rate, id });
-        write(data);
-        return id;
-    },
-    deleteRate(id: string) {
-        const data = read();
-        data.rates = (data.rates || []).filter((r: any) => r.id !== id);
-        write(data);
-    },
-    getServices(): Service[] {
-        return read().services || [];
-    },
-    addService(s: Omit<Service, 'id'>) {
-        const data = read();
-        const id = (s as any).id || 'local-service-' + Date.now();
-        data.services = data.services || [];
-        data.services.push({ ...s, id });
-        write(data);
-        return id;
-    },
-    deleteService(id: string) {
-        const data = read();
-        data.services = (data.services || []).filter((s: any) => s.id !== id);
-        write(data);
-    },
-    getRateConfig() {
-        return read().rateConfig || null;
-    },
-    setRateConfig(cfg: any) {
-        const data = read();
-        data.rateConfig = cfg;
-        write(data);
-    },
-    getNotifications() {
-        return read().notifications || [];
-    },
-    addNotification(n: { message: string; type: string; serviceId?: string; timestamp?: string; status?: string }) {
-        const data = read();
-        data.notifications = data.notifications || [];
-        const entry = { id: 'local-notif-' + Date.now(), ...n, timestamp: n.timestamp || new Date().toISOString() };
-        data.notifications.unshift(entry);
-        write(data);
-        return entry.id;
-    }
+const getStore = () => {
+  if (typeof window === 'undefined') return {};
+  const data = localStorage.getItem(STORAGE_KEY);
+  return data ? JSON.parse(data) : {};
 };
 
-export default localStore;
+const saveStore = (data: any) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+};
+
+export const localStore = {
+  // FAQs
+  getFaqs(): FAQ[] {
+    const faqs = getStore().faqs || [];
+    return faqs.sort((a: FAQ, b: FAQ) => (a.order || 0) - (b.order || 0));
+  },
+  addFaq(faq: Omit<FAQ, 'id'>) {
+    const data = getStore();
+    const newFaq = { ...faq, id: Math.random().toString(36).substr(2, 9) };
+    data.faqs = [...(data.faqs || []), newFaq];
+    saveStore(data);
+    return newFaq;
+  },
+  deleteFaq(id: string) {
+    const data = getStore();
+    data.faqs = (data.faqs || []).filter((f: FAQ) => f.id !== id);
+    saveStore(data);
+  },
+
+  // About Us
+  getAboutUs() {
+    return getStore().aboutUs || { content: { en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services." } };
+  },
+  setAboutUs(contentEn: string) {
+    const data = getStore();
+    data.aboutUs = { content: { en: contentEn } };
+    saveStore(data);
+  },
+
+  // Exchange Rates
+  getRates(): Rate[] {
+    return getStore().rates || [];
+  },
+  addRate(rate: Omit<Rate, 'id' | 'updatedAt'>) {
+    const data = getStore();
+    const newRate = { ...rate, id: Math.random().toString(36).substr(2, 9), updatedAt: new Date().toISOString() };
+    data.rates = [...(data.rates || []), newRate];
+    saveStore(data);
+    return newRate;
+  },
+  deleteRate(id: string) {
+    const data = getStore();
+    data.rates = (data.rates || []).filter((r: Rate) => r.id !== id);
+    saveStore(data);
+  },
+
+  // Services
+  getServices(): Service[] {
+    return getStore().services || [];
+  },
+  addService(service: Omit<Service, 'id'>) {
+    const data = getStore();
+    const newService = { ...service, id: Math.random().toString(36).substr(2, 9) };
+    data.services = [...(data.services || []), newService];
+    saveStore(data);
+    return newService;
+  },
+  deleteService(id: string) {
+    const data = getStore();
+    data.services = (data.services || []).filter((s: Service) => s.id !== id);
+    saveStore(data);
+  },
+
+  // Notifications
+  getNotifications(): Notification[] {
+    return getStore().notifications || [];
+  },
+  addNotification(notif: Omit<Notification, 'id' | 'timestamp' | 'status'>) {
+    const data = getStore();
+    const newNotif = { 
+      ...notif, 
+      id: Math.random().toString(36).substr(2, 9), 
+      timestamp: new Date().toISOString(),
+      status: 'new'
+    };
+    data.notifications = [newNotif, ...(data.notifications || [])];
+    saveStore(data);
+    return newNotif;
+  }
+};
