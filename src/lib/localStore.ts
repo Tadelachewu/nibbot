@@ -29,6 +29,11 @@ type Notification = {
   status: 'new' | 'read' | 'resolved'; 
 };
 
+type NotifyConfig = {
+  awarenessContent: { en: string };
+  reportTypes: string[];
+};
+
 const STORAGE_KEY = 'nib_assistant_local_storage_v1';
 
 const getStore = () => {
@@ -110,7 +115,7 @@ export const localStore = {
     saveStore(data);
   },
 
-  // Custom KYC Steps Registry (The Learned List)
+  // Custom KYC Steps Registry
   getKnownKycSteps(): string[] {
     const data = getStore();
     return data.knownKycSteps || [];
@@ -151,6 +156,20 @@ export const localStore = {
   deleteNotification(id: string) {
     const data = getStore();
     data.notifications = (data.notifications || []).filter((n: Notification) => n.id !== id);
+    saveStore(data);
+  },
+
+  // Notify Configuration
+  getNotifyConfig(): NotifyConfig {
+    const data = getStore();
+    return data.notifyConfig || {
+      awarenessContent: { en: "<p>We're here to help. Please describe your issue or feedback in detail. Our team typically reviews reports within 24 hours.</p>" },
+      reportTypes: ["General Feedback", "Technical Issue", "Fraud Report", "Service Request"]
+    };
+  },
+  setNotifyConfig(config: NotifyConfig) {
+    const data = getStore();
+    data.notifyConfig = config;
     saveStore(data);
   }
 };

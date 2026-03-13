@@ -9,6 +9,7 @@ import { analyzeBankingQuery } from '@/ai/flows/nib-ai-analysis-flow';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Building2 } from 'lucide-react';
 import { localStore } from '@/lib/localStore';
+import { Button } from '@/components/ui/button';
 
 interface ChatContainerProps {
   language: Language;
@@ -24,12 +25,14 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [aboutUs, setAboutUs] = useState<any>(null);
   const [rates, setRates] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [notifyConfig, setNotifyConfig] = useState<any>(null);
 
   const loadLocalData = () => {
     setFaqs(localStore.getFaqs());
     setAboutUs(localStore.getAboutUs());
     setRates(localStore.getRates());
     setServices(localStore.getServices());
+    setNotifyConfig(localStore.getNotifyConfig());
   };
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
   const [kycStepIndex, setKycStepIndex] = useState<number>(0);
   const [reportingMode, setReportingMode] = useState(false);
+  const [selectedReportType, setSelectedReportType] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const t = UI_STRINGS[language];
@@ -72,6 +76,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setActiveAuthService(null);
     setKycStepIndex(0);
     setReportingMode(false);
+    setSelectedReportType(null);
 
     if (type === 'faqs') {
       const targetServiceId = payload?.serviceId || 'general';
@@ -94,9 +99,26 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       setIsTyping(false);
     } else if (type === 'notify') {
       setReportingMode(true);
-      addMessage(language === 'en' 
-        ? "We're here to help. Please describe your issue or feedback in detail." 
-        : "ለመርዳት ዝግጁ ነን። እባክዎ ያጋጠመዎትን ችግር ወይም አስተያየት በዝርዝር ይግለጹ።", 'bot');
+      const config = localStore.getNotifyConfig();
+      addMessage(config.awarenessContent.en, 'bot');
+      
+      if (config.reportTypes?.length > 0) {
+        addMessage(language === 'en' ? "Please select a report category:" : "እባክዎ የሪፖርት አይነት ይምረጡ፡", 'bot', {
+          type: 'options',
+          options: config.reportTypes,
+          onSelect: (val: string) => {
+            setSelectedReportType(val);
+            addMessage(val, 'user');
+            addMessage(language === 'en' 
+              ? `You selected ${val}. Please describe the details below.` 
+              : `${val} መርጠዋል። እባክዎ ዝርዝሩን ከታች ይግለጹ።`, 'bot');
+          }
+        });
+      } else {
+        addMessage(language === 'en' 
+          ? "Please describe your issue or feedback in detail." 
+          : "እባክዎ ያጋጠመዎትን ችግር ወይም አስተያየት በዝርዝር ይግለጹ።", 'bot');
+      }
     } else if (type === 'service') {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
@@ -139,13 +161,14 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       if (reportingMode) {
         localStore.addNotification({
           message: queryText,
-          type: 'User Feedback',
+          type: selectedReportType || 'User Feedback',
           userId: 'Anonymous'
         });
         addMessage(language === 'en' 
           ? "Thank you. Your report has been submitted to the bank. We will review it shortly." 
           : "እናመሰግናለን። ሪፖርትዎ ለባንኩ ደርሷል። በቅርቡ እንመለከተዋለን።", 'bot');
         setReportingMode(false);
+        setSelectedReportType(null);
         setIsTyping(false);
         return;
       }
@@ -206,7 +229,26 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           </div>
         ) : (
           <div className="space-y-6 p-6 pb-24">
-            {messages.map((msg) => <ChatMessage key={msg.id} message={msg} language={language} />)}
+            {messages.map((msg) => (
+              <div key={msg.id} className="space-y-4">
+                <ChatMessage message={msg} language={language} />
+                {msg.role === 'bot' && msg.data?.type === 'options' && (
+                  <div className="flex flex-wrap gap-2 ml-11 max-w-[80%]">
+                    {msg.data.options.map((opt: string) => (
+                      <Button 
+                        key={opt} 
+                        variant="outline" 
+                        size="sm" 
+                        className="rounded-full text-[10px] h-8 border-primary/20 hover:bg-primary/5 hover:border-primary"
+                        onClick={() => msg.data.onSelect(opt)}
+                      >
+                        {opt}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
             {isTyping && (
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">N</div>

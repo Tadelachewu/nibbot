@@ -34,7 +34,9 @@ import {
   FileText,
   Link as LinkIcon,
   CheckCircle2,
-  Clock
+  Clock,
+  Eye,
+  AlertTriangle
 } from 'lucide-react';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -60,6 +62,7 @@ export default function AdminPage() {
   const [services, setServices] = useState<any[]>([]);
   const [knownKycSteps, setKnownKycSteps] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifyConfig, setNotifyConfig] = useState<any>(null);
 
   // Load Initial Data
   const loadData = () => {
@@ -69,6 +72,7 @@ export default function AdminPage() {
     setServices(localStore.getServices());
     setKnownKycSteps(localStore.getKnownKycSteps());
     setNotifications(localStore.getNotifications());
+    setNotifyConfig(localStore.getNotifyConfig());
   };
 
   useEffect(() => {
@@ -97,6 +101,7 @@ export default function AdminPage() {
     dataSource: 'manual' as const,
     apiUrl: ''
   });
+  const [newReportType, setNewReportType] = useState('');
 
   const allAvailableKyc = useMemo(() => {
     return Array.from(new Set([...DEFAULT_KYC, ...knownKycSteps])).filter(Boolean);
@@ -208,6 +213,27 @@ export default function AdminPage() {
     localStore.updateNotificationStatus(id, status);
     setNotifications(localStore.getNotifications());
     toast({ title: "Notification status updated" });
+  };
+
+  const handleUpdateNotifyConfig = () => {
+    localStore.setNotifyConfig(notifyConfig);
+    toast({ title: "Notify Us Configuration Saved" });
+  };
+
+  const handleAddReportType = () => {
+    if (!newReportType.trim()) return;
+    setNotifyConfig({
+      ...notifyConfig,
+      reportTypes: [...notifyConfig.reportTypes, newReportType.trim()]
+    });
+    setNewReportType('');
+  };
+
+  const handleRemoveReportType = (type: string) => {
+    setNotifyConfig({
+      ...notifyConfig,
+      reportTypes: notifyConfig.reportTypes.filter((t: string) => t !== type)
+    });
   };
 
   return (
@@ -448,65 +474,125 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="notifs">
-            <Card>
-              <CardHeader>
-                <CardTitle>User Notifications & Feedback</CardTitle>
-                <CardDescription>Review messages sent by customers through the "Notify Us" bot feature.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>DATE</TableHead>
-                      <TableHead>TYPE</TableHead>
-                      <TableHead>MESSAGE</TableHead>
-                      <TableHead>STATUS</TableHead>
-                      <TableHead className="text-right">ACTIONS</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {notifications.length === 0 && (
+            <div className="space-y-8">
+              {/* Configuration Section */}
+              <Card className="border-accent/30 bg-accent/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><Settings2 className="w-5 h-5"/> Notify Us Configuration</CardTitle>
+                  <CardDescription>Configure what users see when they click "Notify Us" and the types of reports they can file.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div className="space-y-4">
+                      <label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                        <Eye className="w-3.5 h-3.5"/> Awareness Content (English)
+                      </label>
+                      <RichTextEditor 
+                        value={notifyConfig?.awarenessContent?.en || ''}
+                        onChange={(val) => setNotifyConfig({...notifyConfig, awarenessContent: { en: val }})}
+                        className="min-h-[150px]"
+                      />
+                    </div>
+                    <div className="space-y-4">
+                      <label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                        <AlertTriangle className="w-3.5 h-3.5"/> Report Categories
+                      </label>
+                      <div className="p-4 border rounded-md bg-background space-y-4">
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="e.g. Fraud, Feedback..." 
+                            value={newReportType} 
+                            onChange={(e) => setNewReportType(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddReportType()}
+                          />
+                          <Button size="icon" onClick={handleAddReportType}><Plus className="w-4 h-4"/></Button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {notifyConfig?.reportTypes?.map((type: string) => (
+                            <Badge key={type} className="gap-1 pl-3 pr-1 py-1">
+                              {type}
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-4 w-4 hover:bg-transparent"
+                                onClick={() => handleRemoveReportType(type)}
+                              >
+                                <Trash2 className="w-2.5 h-2.5" />
+                              </Button>
+                            </Badge>
+                          ))}
+                          {(!notifyConfig?.reportTypes || notifyConfig?.reportTypes.length === 0) && (
+                            <p className="text-xs text-muted-foreground italic">No categories defined.</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <Button onClick={handleUpdateNotifyConfig} className="w-full h-11"><Save className="w-4 h-4 mr-2" /> Save Notify Configuration</Button>
+                </CardContent>
+              </Card>
+
+              {/* Received Notifications Table */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Received Reports & Feedback</CardTitle>
+                  <CardDescription>Review and manage messages sent by customers.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-8 text-muted-foreground italic">No notifications received yet.</TableCell>
+                        <TableHead>DATE</TableHead>
+                        <TableHead>TYPE</TableHead>
+                        <TableHead>MESSAGE</TableHead>
+                        <TableHead>STATUS</TableHead>
+                        <TableHead className="text-right">ACTIONS</TableHead>
                       </TableRow>
-                    )}
-                    {notifications.map((n: any) => (
-                      <TableRow key={n.id}>
-                        <TableCell className="text-[10px] whitespace-nowrap">
-                          {new Date(n.timestamp).toLocaleDateString()}<br/>
-                          <span className="text-muted-foreground">{new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        </TableCell>
-                        <TableCell><Badge variant="outline" className="text-[10px]">{n.type}</Badge></TableCell>
-                        <TableCell className="max-w-[300px] text-xs leading-relaxed">{n.message}</TableCell>
-                        <TableCell>
-                          <Badge 
-                            variant={n.status === 'resolved' ? 'default' : n.status === 'read' ? 'secondary' : 'destructive'} 
-                            className="text-[9px] uppercase font-bold"
-                          >
-                            {n.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right space-x-2">
-                          {n.status !== 'resolved' && (
-                            <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleUpdateNotifStatus(n.id, 'resolved')}>
-                              <CheckCircle2 className="w-4 h-4" />
+                    </TableHeader>
+                    <TableBody>
+                      {notifications.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground italic">No notifications received yet.</TableCell>
+                        </TableRow>
+                      )}
+                      {notifications.map((n: any) => (
+                        <TableRow key={n.id}>
+                          <TableCell className="text-[10px] whitespace-nowrap">
+                            {new Date(n.timestamp).toLocaleDateString()}<br/>
+                            <span className="text-muted-foreground">{new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </TableCell>
+                          <TableCell><Badge variant="outline" className="text-[10px]">{n.type}</Badge></TableCell>
+                          <TableCell className="max-w-[300px] text-xs leading-relaxed">{n.message}</TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={n.status === 'resolved' ? 'default' : n.status === 'read' ? 'secondary' : 'destructive'} 
+                              className="text-[9px] uppercase font-bold"
+                            >
+                              {n.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right space-x-2">
+                            {n.status !== 'resolved' && (
+                              <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleUpdateNotifStatus(n.id, 'resolved')}>
+                                <CheckCircle2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            {n.status === 'new' && (
+                              <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => handleUpdateNotifStatus(n.id, 'read')}>
+                                <Clock className="w-4 h-4" />
+                              </Button>
+                            )}
+                            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => { localStore.deleteNotification(n.id); setNotifications(localStore.getNotifications()); }}>
+                              <Trash2 className="w-4 h-4" />
                             </Button>
-                          )}
-                          {n.status === 'new' && (
-                            <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => handleUpdateNotifStatus(n.id, 'read')}>
-                              <Clock className="w-4 h-4" />
-                            </Button>
-                          )}
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => { localStore.deleteNotification(n.id); setNotifications(localStore.getNotifications()); }}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="about">
