@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -64,29 +63,6 @@ export default function AdminPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifyConfig, setNotifyConfig] = useState<any>(null);
 
-  // Load Initial Data
-  const loadData = () => {
-    setFaqs(localStore.getFaqs());
-    setAboutUs(localStore.getAboutUs());
-    setRates(localStore.getRates());
-    setServices(localStore.getServices());
-    setKnownKycSteps(localStore.getKnownKycSteps());
-    setNotifications(localStore.getNotifications());
-    setNotifyConfig(localStore.getNotifyConfig());
-  };
-
-  useEffect(() => {
-    loadData();
-    window.addEventListener('storage', loadData);
-    return () => window.removeEventListener('storage', loadData);
-  }, []);
-
-  // Filtered services for FAQ association
-  const infoServices = useMemo(() => 
-    services.filter(s => s.category === 'Bank Service Info'), 
-    [services]
-  );
-
   // Form States
   const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0, serviceId: 'general' });
   const [editingAbout, setEditingAbout] = useState({ en: '' });
@@ -102,6 +78,42 @@ export default function AdminPage() {
     apiUrl: ''
   });
   const [newReportType, setNewReportType] = useState('');
+
+  // Load Initial Data
+  const loadData = () => {
+    const faqsData = localStore.getFaqs();
+    const aboutData = localStore.getAboutUs();
+    const ratesData = localStore.getRates();
+    const servicesData = localStore.getServices();
+    const kycData = localStore.getKnownKycSteps();
+    const notifsData = localStore.getNotifications();
+    const configData = localStore.getNotifyConfig();
+
+    setFaqs(faqsData);
+    setAboutUs(aboutData);
+    setRates(ratesData);
+    setServices(servicesData);
+    setKnownKycSteps(kycData);
+    setNotifications(notifsData);
+    setNotifyConfig(configData);
+
+    // Pre-populate About Us editor with current content
+    if (aboutData?.content?.en) {
+      setEditingAbout({ en: aboutData.content.en });
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    window.addEventListener('storage', loadData);
+    return () => window.removeEventListener('storage', loadData);
+  }, []);
+
+  // Filtered services for FAQ association
+  const infoServices = useMemo(() => 
+    services.filter(s => s.category === 'Bank Service Info'), 
+    [services]
+  );
 
   const allAvailableKyc = useMemo(() => {
     return Array.from(new Set([...DEFAULT_KYC, ...knownKycSteps])).filter(Boolean);
@@ -124,7 +136,7 @@ export default function AdminPage() {
   };
 
   const handleUpdateAbout = () => {
-    localStore.setAboutUs(editingAbout.en || aboutUs?.content?.en || '');
+    localStore.setAboutUs(editingAbout.en);
     setAboutUs(localStore.getAboutUs());
     toast({ title: "About Us Updated" });
   };
@@ -206,7 +218,7 @@ export default function AdminPage() {
       setNewService(prev => ({ ...prev, kyc: [...prev.kyc, trimmed] }));
     }
     setCustomKycName('');
-    toast({ title: `"${trimmed}" added to default list` });
+    toast({ title: `"${trimmed}" added to global registry` });
   };
 
   const handleUpdateNotifStatus = (id: string, status: string) => {
@@ -224,7 +236,7 @@ export default function AdminPage() {
     if (!newReportType.trim()) return;
     setNotifyConfig({
       ...notifyConfig,
-      reportTypes: [...notifyConfig.reportTypes, newReportType.trim()]
+      reportTypes: [...(notifyConfig.reportTypes || []), newReportType.trim()]
     });
     setNewReportType('');
   };
@@ -367,7 +379,6 @@ export default function AdminPage() {
                       <div className="space-y-4">
                         <label className="text-xs font-bold flex items-center gap-2 text-primary uppercase"><ShieldCheck className="w-4 h-4"/> Authentication Sequence & Prompts</label>
                         <div className="space-y-4 p-4 border rounded-md bg-background">
-                          {/* Selection List */}
                           <div className="grid grid-cols-2 gap-2 pb-4 border-b">
                             {allAvailableKyc.map(k => (
                               <div key={k} className="flex items-center space-x-2 p-2 border rounded-md hover:bg-muted/10 transition-colors">
@@ -381,7 +392,6 @@ export default function AdminPage() {
                             ))}
                           </div>
 
-                          {/* Prompt Configuration for Selected Steps */}
                           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
                             {newService.kyc.length === 0 && <p className="text-xs text-muted-foreground italic text-center py-4">Select steps above to configure prompts.</p>}
                             {newService.kyc.map((k, idx) => (
@@ -399,7 +409,6 @@ export default function AdminPage() {
                             ))}
                           </div>
 
-                          {/* Custom Step Addition */}
                           <div className="flex gap-2 pt-3 mt-2 border-t">
                             <Input 
                               placeholder="New Custom Step Name..." 
@@ -460,7 +469,6 @@ export default function AdminPage() {
                                 </Badge>
                               ))}
                             </div>
-                            <p className="text-[9px] text-muted-foreground italic truncate">Prompts configured: {Object.keys(s.kycPrompts || {}).length}</p>
                           </div>
                         ) : (
                           <div className="text-[10px] text-muted-foreground line-clamp-3 mt-1 bg-muted/30 p-2 rounded" dangerouslySetInnerHTML={{ __html: s.manualContent?.en }} />
@@ -475,11 +483,10 @@ export default function AdminPage() {
 
           <TabsContent value="notifs">
             <div className="space-y-8">
-              {/* Configuration Section */}
               <Card className="border-accent/30 bg-accent/5">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2"><Settings2 className="w-5 h-5"/> Notify Us Configuration</CardTitle>
-                  <CardDescription>Configure what users see when they click "Notify Us" and the types of reports they can file.</CardDescription>
+                  <CardDescription>Configure awareness content and report categories.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -521,9 +528,6 @@ export default function AdminPage() {
                               </Button>
                             </Badge>
                           ))}
-                          {(!notifyConfig?.reportTypes || notifyConfig?.reportTypes.length === 0) && (
-                            <p className="text-xs text-muted-foreground italic">No categories defined.</p>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -532,11 +536,10 @@ export default function AdminPage() {
                 </CardContent>
               </Card>
 
-              {/* Received Notifications Table */}
               <Card>
                 <CardHeader>
                   <CardTitle>Received Reports & Feedback</CardTitle>
-                  <CardDescription>Review and manage messages sent by customers.</CardDescription>
+                  <CardDescription>Review messages sent by customers.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Table>
@@ -550,11 +553,6 @@ export default function AdminPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {notifications.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-muted-foreground italic">No notifications received yet.</TableCell>
-                        </TableRow>
-                      )}
                       {notifications.map((n: any) => (
                         <TableRow key={n.id}>
                           <TableCell className="text-[10px] whitespace-nowrap">
@@ -564,24 +562,11 @@ export default function AdminPage() {
                           <TableCell><Badge variant="outline" className="text-[10px]">{n.type}</Badge></TableCell>
                           <TableCell className="max-w-[300px] text-xs leading-relaxed">{n.message}</TableCell>
                           <TableCell>
-                            <Badge 
-                              variant={n.status === 'resolved' ? 'default' : n.status === 'read' ? 'secondary' : 'destructive'} 
-                              className="text-[9px] uppercase font-bold"
-                            >
+                            <Badge variant={n.status === 'resolved' ? 'default' : n.status === 'read' ? 'secondary' : 'destructive'} className="text-[9px] uppercase font-bold">
                               {n.status}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right space-x-2">
-                            {n.status !== 'resolved' && (
-                              <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleUpdateNotifStatus(n.id, 'resolved')}>
-                                <CheckCircle2 className="w-4 h-4" />
-                              </Button>
-                            )}
-                            {n.status === 'new' && (
-                              <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => handleUpdateNotifStatus(n.id, 'read')}>
-                                <Clock className="w-4 h-4" />
-                              </Button>
-                            )}
                             <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => { localStore.deleteNotification(n.id); setNotifications(localStore.getNotifications()); }}>
                               <Trash2 className="w-4 h-4" />
                             </Button>
@@ -599,11 +584,16 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t.aboutUs}</CardTitle>
-                <CardDescription>Update the bank's general description (English).</CardDescription>
+                <CardDescription>Update the bank's general informational content (English).</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Textarea className="min-h-[250px] font-body leading-relaxed" placeholder={aboutUs?.content?.en} value={editingAbout.en} onChange={e => setEditingAbout({ en: e.target.value })} />
-                <Button onClick={handleUpdateAbout} className="w-full h-11"><Save className="w-4 h-4 mr-2" /> Update Content</Button>
+                <Textarea 
+                  className="min-h-[300px] font-body text-sm leading-relaxed" 
+                  placeholder="Enter detailed information about Nib International Bank..." 
+                  value={editingAbout.en} 
+                  onChange={e => setEditingAbout({ en: e.target.value })} 
+                />
+                <Button onClick={handleUpdateAbout} className="w-full h-11"><Save className="w-4 h-4 mr-2" /> Save About Us Content</Button>
               </CardContent>
             </Card>
           </TabsContent>

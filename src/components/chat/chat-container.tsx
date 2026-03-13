@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -64,11 +63,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   };
 
   const getStepPrompt = (service: any, stepName: string) => {
-    // 1. Try custom prompt from the service definition
     if (service.kycPrompts && service.kycPrompts[stepName]) {
       return service.kycPrompts[stepName];
     }
-    // 2. Try standard localized prompt
     return t.kycPrompts[stepName as keyof typeof t.kycPrompts] || `Please provide your ${stepName}:`;
   };
 
@@ -82,7 +79,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       const targetServiceId = payload?.serviceId || 'general';
       const targetedFaqs = localStore.getFaqs(targetServiceId);
       const title = payload?.title ? `${payload.title} FAQs` : t.faqs;
-      
       addMessage(title, 'bot', { type: 'faq', faqs: targetedFaqs });
     } else if (type === 'exchangeRates') {
       const currentRates = localStore.getRates();
@@ -90,12 +86,13 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     } else if (type === 'aboutUs') {
       const currentAbout = localStore.getAboutUs();
       setIsTyping(true);
+      // Use AI to synthesize the About Us content in the user's language
       const result = await analyzeBankingQuery({ 
-        query: "Tell me about Nib Bank in detail.", 
+        query: "Tell me about Nib International Bank based on the current context.", 
         language, 
-        contextData: { aboutUs: currentAbout?.content?.en } 
+        contextData: { aboutUs: currentAbout?.content?.en || "Nib International Bank is a leading bank in Ethiopia." } 
       });
-      addMessage(result.content, 'bot');
+      addMessage(result.content, 'bot', null, result.reasoning_details);
       setIsTyping(false);
     } else if (type === 'notify') {
       setReportingMode(true);
@@ -114,10 +111,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
               : `${val} መርጠዋል። እባክዎ ዝርዝሩን ከታች ይግለጹ።`, 'bot');
           }
         });
-      } else {
-        addMessage(language === 'en' 
-          ? "Please describe your issue or feedback in detail." 
-          : "እባክዎ ያጋጠመዎትን ችግር ወይም አስተያየት በዝርዝር ይግለጹ።", 'bot');
       }
     } else if (type === 'service') {
       const svc = payload;
@@ -125,12 +118,10 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         setIsTyping(true);
         addMessage(`### ${svc.title.en}`, 'bot');
         addMessage(svc.manualContent?.en || "No details available for this service.", 'bot');
-        
         const serviceFaqs = localStore.getFaqs(svc.id);
         if (serviceFaqs.length > 0) {
           addMessage(language === 'en' ? "Related FAQs:" : "ተዛማጅ ጥያቄዎች፡", 'bot', { type: 'faq', faqs: serviceFaqs });
         }
-        
         setIsTyping(false);
       } else if (svc.category === 'Self Service') {
         if (svc.kycRequirements?.length > 0) {
@@ -139,10 +130,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           const firstStep = svc.kycRequirements[0];
           addMessage(getStepPrompt(svc, firstStep), 'bot');
         } else {
-          addMessage(`Service '${svc.title.en}' activated. Processing request...`, 'bot');
-          setTimeout(() => {
-            addMessage(language === 'en' ? "Request successfully processed." : "ጥያቄው በተሳካ ሁኔታ ተከናውኗል።", 'bot');
-          }, 1500);
+          addMessage(`Processing request for ${svc.title.en}...`, 'bot');
         }
       }
     }
@@ -165,10 +153,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           userId: 'Anonymous'
         });
         addMessage(language === 'en' 
-          ? "Thank you. Your report has been submitted to the bank. We will review it shortly." 
-          : "እናመሰግናለን። ሪፖርትዎ ለባንኩ ደርሷል። በቅርቡ እንመለከተዋለን።", 'bot');
+          ? "Thank you. Your report has been submitted to the bank." 
+          : "እናመሰግናለን። ሪፖርትዎ ለባንኩ ደርሷል።", 'bot');
         setReportingMode(false);
-        setSelectedReportType(null);
         setIsTyping(false);
         return;
       }
@@ -182,15 +169,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           addMessage(getStepPrompt(activeAuthService, nextStep), 'bot');
         } else {
           addMessage(language === 'en' 
-            ? "Identity verified. Your request for '" + activeAuthService.title.en + "' is being fulfilled." 
-            : "ማንነትዎ ተረጋግጧል። ለ'" + activeAuthService.title.en + "' ያቀረቡት ጥያቄ እየተከናወነ ነው።", 'bot');
-          
-          if (activeAuthService.apiUrl) {
-            addMessage(`_Simulating API call to: ${activeAuthService.apiUrl}_`, 'bot');
-          }
-          
+            ? "Identity verified. Processing request..." 
+            : "ማንነትዎ ተረጋግጧል። ጥያቄዎ እየተከናወነ ነው።", 'bot');
           setActiveAuthService(null);
-          setKycStepIndex(0);
         }
         setIsTyping(false);
         return;
@@ -208,7 +189,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       });
       addMessage(result.content, 'bot', null, result.reasoning_details);
     } catch (e) {
-      addMessage("I apologize, I'm having trouble processing your request. Please try again or visit a branch.", 'bot');
+      addMessage("Technical issue encountered. Please try again later.", 'bot');
     } finally {
       setIsTyping(false);
     }
@@ -224,7 +205,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
             </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-primary">{t.welcome}</h2>
-              <p className="text-sm text-muted-foreground">{language === 'en' ? "How can I assist you today?" : "ዛሬ ምን ላግዝዎት እችላለሁ?"}</p>
+              <p className="text-sm text-muted-foreground">{language === 'en' ? "I am your 24/7 banking assistant." : "እኔ የ24/7 የባንክ ረዳትዎ ነኝ።"}</p>
             </div>
           </div>
         ) : (
@@ -235,13 +216,7 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
                 {msg.role === 'bot' && msg.data?.type === 'options' && (
                   <div className="flex flex-wrap gap-2 ml-11 max-w-[80%]">
                     {msg.data.options.map((opt: string) => (
-                      <Button 
-                        key={opt} 
-                        variant="outline" 
-                        size="sm" 
-                        className="rounded-full text-[10px] h-8 border-primary/20 hover:bg-primary/5 hover:border-primary"
-                        onClick={() => msg.data.onSelect(opt)}
-                      >
+                      <Button key={opt} variant="outline" size="sm" className="rounded-full text-[10px]" onClick={() => msg.data.onSelect(opt)}>
                         {opt}
                       </Button>
                     ))}
