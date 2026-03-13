@@ -47,8 +47,24 @@ npm run dev
 ```
 The app will be available at [http://localhost:9002](http://localhost:9002).
 
-### 5. AI Debugging (Genkit)
+## 🆘 Git Troubleshooting: "Invalid username or token"
+
+If you see an error like `remote: Invalid username or token` when pushing to GitHub, follow these steps:
+
+### 1. Generate a Personal Access Token (PAT)
+1. Go to GitHub **Settings** > **Developer settings** > **Personal access tokens** > **Tokens (classic)**.
+2. Click **Generate new token (classic)**.
+3. Select the `repo` scope and click **Generate token**.
+4. **Copy the token immediately**.
+
+### 2. Update your local Repository
+Run the following command in your terminal, replacing `<YOUR_TOKEN>` with the token you just copied:
+
 ```bash
-npm run genkit:dev
+git remote set-url origin https://<YOUR_TOKEN>@github.com/Tadelachewu/nibbot.git
 ```
-Access the Genkit UI at [http://localhost:4000](http://localhost:4000) to test flows in isolation.
+
+### 3. Try Pushing Again
+```bash
+git push -u origin bot1
+```
