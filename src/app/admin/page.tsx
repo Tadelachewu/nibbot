@@ -49,7 +49,9 @@ import {
   ArrowLeft,
   Settings2,
   Database,
-  Globe
+  Globe,
+  LayoutDashboard,
+  ShieldCheck
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -67,8 +69,10 @@ import {
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
+const SERVICE_CATEGORIES = ["Bank Service Info", "Self Service"];
 
 export default function AdminPage() {
   const db = useFirestore();
@@ -100,7 +104,13 @@ export default function AdminPage() {
   const [newFaq, setNewFaq] = useState({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
   const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
-  const [newService, setNewService] = useState({ titleEn: '', titleAm: '', category: '', kyc: [] as string[] });
+  const [newService, setNewService] = useState({ 
+    titleEn: '', 
+    titleAm: '', 
+    category: SERVICE_CATEGORIES[0], 
+    kyc: [] as string[],
+    dataSource: 'manual' as const
+  });
 
   const [rateSource, setRateSource] = useState<'manual' | 'api'>('manual');
   const [apiUrl, setApiUrl] = useState('');
@@ -123,7 +133,6 @@ export default function AdminPage() {
         answer: { en: newFaq.aEn, am: newFaq.aAm },
         order: Number(newFaq.order)
       });
-      // Persist locally with same id for simulation
       localStore.addFaq({ question: { en: newFaq.qEn, am: newFaq.qAm }, answer: { en: newFaq.aEn, am: newFaq.aAm }, order: Number(newFaq.order), id: docRef.id });
       setNewFaq({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
       toast({ title: "FAQ Added" });
@@ -137,39 +146,10 @@ export default function AdminPage() {
       setDoc(doc(db!, 'config', 'aboutUs'), {
         content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
       }, { merge: true });
-      // Persist locally
       localStore.setAbout({ en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' });
       toast({ title: "About Us Updated" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error updating" });
-    }
-  };
-
-  const handleUpdateRateConfig = async (source: 'manual' | 'api') => {
-    setRateSource(source);
-    try {
-      setDoc(doc(db!, 'config', 'exchangeRate'), {
-        source,
-        apiUrl: source === 'api' ? apiUrl : '',
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-      // Persist locally
-      localStore.setRateConfig({ source, apiUrl: source === 'api' ? apiUrl : '' });
-      toast({ title: `Exchange Rate Source set to ${source.toUpperCase()}` });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Error updating config" });
-    }
-  };
-
-  const handleSaveApiUrl = async () => {
-    try {
-      setDoc(doc(db!, 'config', 'exchangeRate'), {
-        apiUrl
-      }, { merge: true });
-      localStore.setRateConfig({ ...(localStore.getRateConfig() || {}), apiUrl });
-      toast({ title: "API URL Saved" });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Error saving API URL" });
     }
   };
 
@@ -183,12 +163,36 @@ export default function AdminPage() {
         ...newRate,
         updatedAt: serverTimestamp()
       });
-      // Persist locally with same id
       localStore.addRate({ currency: newRate.currency, buy: newRate.buy, sell: newRate.sell, id: docRef.id });
       setNewRate({ currency: '', buy: '', sell: '' });
       toast({ title: "Rate Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding rate" });
+    }
+  };
+
+  const handleAddService = async () => {
+    if (!newService.titleEn && !newService.titleAm) {
+      toast({ variant: "destructive", title: "Title required" });
+      return;
+    }
+    try {
+      const docRef = await addDoc(collection(db!, 'services'), {
+        title: { en: newService.titleEn, am: newService.titleAm },
+        category: newService.category,
+        kycRequirements: newService.kyc,
+        dataSource: newService.dataSource
+      });
+      localStore.addService({ 
+        title: { en: newService.titleEn, am: newService.titleAm }, 
+        category: newService.category, 
+        kycRequirements: newService.kyc,
+        id: docRef.id 
+      });
+      setNewService({ titleEn: '', titleAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual' });
+      toast({ title: "Service Added" });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error adding service" });
     }
   };
 
@@ -202,52 +206,19 @@ export default function AdminPage() {
       });
 
       const defaultServices = [
-        { title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, category: "Locations", kycRequirements: [], dataSource: "api" },
-        { title: { en: "Service Guidance", am: "የአገልግሎት መመሪያ" }, category: "Applications", kycRequirements: [], dataSource: "manual" },
-        { title: { en: "Exchange Rates", am: "የምንዛሬ ተመን" }, category: "Banking", kycRequirements: [], dataSource: "api" },
-        { title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, category: "Accounts", kycRequirements: ["account", "pin"], dataSource: "api" }
+        { title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, category: "Bank Service Info", kycRequirements: [], dataSource: "api" },
+        { title: { en: "Exchange Rates", am: "የምንዛሬ ተመን" }, category: "Bank Service Info", kycRequirements: [], dataSource: "api" },
+        { title: { en: "FAQs", am: "ተደጋጋሚ ጥያቄዎች" }, category: "Bank Service Info", kycRequirements: [], dataSource: "manual" },
+        { title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, category: "Self Service", kycRequirements: ["account", "pin"], dataSource: "api" },
+        { title: { en: "New Account", am: "አዲስ ሂሳብ መክፈቻ" }, category: "Self Service", kycRequirements: ["phone", "otp"], dataSource: "manual" }
       ];
 
       for (const s of defaultServices) {
         const docRef = await addDoc(collection(db!, 'services'), s);
-        // persist locally with same id
         localStore.addService({ ...(s as any), id: docRef.id });
       }
 
-      // Persist exchange rate config
-      await setDoc(doc(db!, 'config', 'exchangeRate'), {
-        source: 'manual',
-        apiUrl: ''
-      });
-
-      // Also persist some default FAQs and rates locally and in Firestore for simulation
-      const defaultFaqs = [
-        { question: { en: 'How do I open an account?', am: 'እንዴት ሂሳብ እንደማከፍል?' }, answer: { en: 'Visit any branch with your ID.', am: 'ማንኛውንም ቅርንጫፍ ይጎብኙ ከመታወቂያዎ ጋር.' }, order: 1 },
-        { question: { en: 'What are your working hours?', am: 'የስራ ሰዓቶቻችሁ ምንድን ናቸው?' }, answer: { en: 'Mon-Fri 8:30-4:30', am: 'ሰኞ-አርብ 8:30-4:30' }, order: 2 }
-      ];
-
-      const defaultRates = [
-        { currency: 'USD', buy: '54.50', sell: '55.00' },
-        { currency: 'EUR', buy: '59.20', sell: '59.80' }
-      ];
-
-      for (const f of defaultFaqs) {
-        const d = await addDoc(collection(db!, 'faqs'), f);
-        localStore.addFaq({ question: f.question, answer: f.answer, order: f.order, id: d.id });
-      }
-
-      for (const r of defaultRates) {
-        const d = await addDoc(collection(db!, 'exchangeRates'), { ...r, updatedAt: serverTimestamp() });
-        localStore.addRate({ currency: r.currency, buy: r.buy, sell: r.sell, id: d.id });
-      }
-
-      // Persist about and services locally
-      localStore.setAbout({ en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services.", am: "ኒብ ኢንተርናሽናል ባንክ (ኒብ) ግንቦት 18 ቀን 1991 ዓ.ም. ተመሠረተ። ባንኩ ዘመናዊ የባንክ አገልግሎቶችን ለደንበኞቹ በማቅረብ ላይ ይገኛል።" });
-
-      for (const s of defaultServices) {
-        localStore.addService({ title: s.title, category: s.category, kycRequirements: s.kycRequirements });
-      }
-
+      await setDoc(doc(db!, 'config', 'exchangeRate'), { source: 'manual', apiUrl: '' });
       toast({ title: "Default data seeded successfully!" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error seeding data" });
@@ -310,7 +281,7 @@ export default function AdminPage() {
             <TabsTrigger value="faqs" className="gap-2"><MessageSquare className="w-4 h-4" /> {t.faqs}</TabsTrigger>
             <TabsTrigger value="about" className="gap-2"><Info className="w-4 h-4" /> {t.aboutUs}</TabsTrigger>
             <TabsTrigger value="rates" className="gap-2"><RefreshCcw className="w-4 h-4" /> {t.exchangeRate}</TabsTrigger>
-            <TabsTrigger value="services" className="gap-2"><Settings2 className="w-4 h-4" /> {t.bankServices}</TabsTrigger>
+            <TabsTrigger value="services" className="gap-2"><Settings2 className="w-4 h-4" /> Services</TabsTrigger>
             <TabsTrigger value="notifications" className="gap-2"><Bell className="w-4 h-4" /> {t.notifyUs}</TabsTrigger>
           </TabsList>
 
@@ -356,6 +327,96 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="services">
+            <Card>
+              <CardHeader>
+                <CardTitle>Banking Services Configuration</CardTitle>
+                <CardDescription>Manage items for Bank Service Info and Self Service categories.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-8">
+                {/* New Service Form */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold">Category</label>
+                      <Select 
+                        value={newService.category} 
+                        onValueChange={val => setNewService({...newService, category: val})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SERVICE_CATEGORIES.map(cat => (
+                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Input placeholder="Service Title (EN)" value={newService.titleEn} onChange={e => setNewService({...newService, titleEn: e.target.value})} />
+                    <Input placeholder="Service Title (AM)" value={newService.titleAm} onChange={e => setNewService({...newService, titleAm: e.target.value})} />
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold flex items-center gap-2"><ShieldCheck className="w-3 h-3"/> KYC Requirements</label>
+                      <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-background">
+                        {["account", "phone", "pin", "otp", "document"].map(k => (
+                          <div key={k} className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`kyc-${k}`} 
+                              checked={newService.kyc.includes(k)}
+                              onCheckedChange={(checked) => {
+                                const next = checked 
+                                  ? [...newService.kyc, k] 
+                                  : newService.kyc.filter(x => x !== k);
+                                setNewService({...newService, kyc: next});
+                              }}
+                            />
+                            <label htmlFor={`kyc-${k}`} className="text-xs capitalize">{k}</label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <Button onClick={handleAddService} className="w-full gap-2 h-10 mt-2"><Plus className="w-4 h-4" /> Add Service Item</Button>
+                  </div>
+                </div>
+
+                {/* Services List Grouped by Category */}
+                <div className="space-y-8">
+                  {SERVICE_CATEGORIES.map(cat => (
+                    <div key={cat} className="space-y-4">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="px-3 py-1 font-bold bg-primary/5">{cat}</Badge>
+                        <div className="h-px flex-1 bg-border" />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {services?.filter(s => s.category === cat).map(service => (
+                          <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/5 transition-colors">
+                            <div className="space-y-1">
+                              <p className="font-bold text-sm">{service.title?.[adminLanguage] || service.title?.en}</p>
+                              <div className="flex gap-1">
+                                {service.kycRequirements?.map((k: string) => (
+                                  <Badge key={k} variant="secondary" className="text-[9px] px-1.5 h-4 uppercase">{k}</Badge>
+                                ))}
+                                {(!service.kycRequirements || service.kycRequirements.length === 0) && (
+                                  <span className="text-[10px] text-muted-foreground italic">No security required</span>
+                                )}
+                              </div>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive hover:bg-destructive/10">
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="about">
             <Card>
               <CardHeader>
@@ -394,69 +455,33 @@ export default function AdminPage() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <span>{t.exchangeRate}</span>
-                  <div className="flex items-center gap-4 bg-muted/40 p-2 rounded-lg border">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Source:</span>
-                    <RadioGroup
-                      value={rateSource}
-                      onValueChange={(val: 'manual' | 'api') => handleUpdateRateConfig(val)}
-                      className="flex gap-4"
-                    >
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="manual" id="manual" />
-                        <Label htmlFor="manual" className="text-xs font-bold">Manual</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="api" id="api" />
-                        <Label htmlFor="api" className="text-xs font-bold">API</Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                {rateSource === 'api' ? (
-                  <div className="bg-primary/5 p-6 rounded-lg border border-primary/20 space-y-4">
-                    <div className="flex items-center gap-3">
-                      <Globe className="w-5 h-5 text-primary" />
-                      <h3 className="font-bold text-sm">Automated API Configuration</h3>
-                    </div>
-                    <p className="text-xs text-muted-foreground">The bot will fetch real-time rates from the configured API endpoint. Manual rates below will be ignored in the chat.</p>
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="https://api.example.com/rates"
-                        value={apiUrl}
-                        onChange={e => setApiUrl(e.target.value)}
-                        className="flex-1"
-                      />
-                      <Button onClick={handleSaveApiUrl} size="sm" className="gap-2"><Save className="w-4 h-4" /> Save URL</Button>
-                    </div>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.currency}</label>
+                    <Select onValueChange={(val) => setNewRate({ ...newRate, currency: val })} value={newRate.currency}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CURRENCIES.map(curr => (
+                          <SelectItem key={curr} value={curr}>{curr}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold">{t.currency}</label>
-                      <Select onValueChange={(val) => setNewRate({ ...newRate, currency: val })} value={newRate.currency}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Currency" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CURRENCIES.map(curr => (
-                            <SelectItem key={curr} value={curr}>{curr}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold">{t.buy}</label>
-                      <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({ ...newRate, buy: e.target.value })} />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold">{t.sell}</label>
-                      <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({ ...newRate, sell: e.target.value })} />
-                    </div>
-                    <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.buy}</label>
+                    <Input placeholder="0.00" value={newRate.buy} onChange={e => setNewRate({ ...newRate, buy: e.target.value })} />
                   </div>
-                )}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold">{t.sell}</label>
+                    <Input placeholder="0.00" value={newRate.sell} onChange={e => setNewRate({ ...newRate, sell: e.target.value })} />
+                  </div>
+                  <Button onClick={handleAddRate} className="gap-2 h-10"><Plus className="w-4 h-4" /> {t.add}</Button>
+                </div>
 
                 <Table>
                   <TableHeader>
@@ -469,12 +494,12 @@ export default function AdminPage() {
                   </TableHeader>
                   <TableBody>
                     {ratesLoading ? <TableRow><TableCell colSpan={4} className="text-center py-4"><Loader2 className="animate-spin inline" /></TableCell></TableRow> : rates?.map(rate => (
-                      <TableRow key={rate.id} className={rateSource === 'api' ? 'opacity-40 select-none grayscale' : ''}>
+                      <TableRow key={rate.id}>
                         <TableCell className="font-bold">{rate.currency}</TableCell>
                         <TableCell className="text-green-600 font-mono font-bold">{rate.buy}</TableCell>
                         <TableCell className="text-red-600 font-mono font-bold">{rate.sell}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'exchangeRates', rate.id)); localStore.deleteRate(rate.id); }} disabled={rateSource === 'api'}>
+                          <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'exchangeRates', rate.id)); localStore.deleteRate(rate.id); }}>
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </TableCell>
@@ -482,31 +507,6 @@ export default function AdminPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="services">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t.bankServices}</CardTitle>
-                <CardDescription>Manage banking categories and sub-services</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  {servicesLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : services?.map(service => (
-                    <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
-                      <div>
-                        <Badge variant="outline" className="mb-1">{service.category}</Badge>
-                        <p className="font-semibold text-sm">{service.title?.[adminLanguage] || service.title?.['en']}</p>
-                        <div className="flex gap-1 mt-1">
-                          {service.kycRequirements?.map((k: string) => <Badge key={k} className="text-[9px] h-4">{k}</Badge>)}
-                        </div>
-                      </div>
-                      <Button variant="ghost" size="icon" onClick={() => { deleteDoc(doc(db!, 'services', service.id)); localStore.deleteService(service.id); }}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                    </div>
-                  ))}
-                </div>
               </CardContent>
             </Card>
           </TabsContent>

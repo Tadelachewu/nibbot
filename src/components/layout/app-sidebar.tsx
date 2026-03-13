@@ -9,7 +9,9 @@ import {
   Bell,
   HelpCircle,
   Info,
-  ChevronRight
+  ChevronRight,
+  ShieldCheck,
+  ChevronDown
 } from 'lucide-react';
 import {
   Sidebar,
@@ -28,6 +30,11 @@ import {
 } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
 import { Language, UI_STRINGS } from '@/lib/i18n';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 interface AppSidebarAction {
   type: 'exchangeRates' | 'notify' | 'faqs' | 'aboutUs' | 'service' | 'branch' | 'other' | 'bankServicesInfo' | 'selfService';
@@ -47,19 +54,25 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
   const servicesQuery = useMemo(() => query(collection(db!, 'services'), orderBy('category', 'asc')), [db]);
   const { data: services } = useCollection(servicesQuery);
 
-  const groupedServices = useMemo(() => {
-    if (!services) return {};
-    return services.reduce((acc: any, service) => {
-      const cat = service.category || 'Other';
-      if (!acc[cat]) acc[cat] = [];
-      acc[cat].push(service);
-      return acc;
-    }, {});
-  }, [services]);
+  const bankInfoServices = useMemo(() => services?.filter(s => s.category === 'Bank Service Info') || [], [services]);
+  const selfServices = useMemo(() => services?.filter(s => s.category === 'Self Service') || [], [services]);
+
+  const mainCategories = [
+    { 
+      label: t.bankServices, 
+      type: 'bankServicesInfo' as const, 
+      icon: <Building2 className="w-4 h-4" />,
+      items: bankInfoServices
+    },
+    { 
+      label: t.selfService, 
+      type: 'selfService' as const, 
+      icon: <ShieldCheck className="w-4 h-4" />,
+      items: selfServices
+    }
+  ];
 
   const defaultItems = [
-    { icon: <Building2 />, label: 'Bank Services Info', query: "Bank Services Info", type: 'bankServicesInfo' as const },
-    { icon: <UserCog />, label: 'Self Service', query: "Self Service", type: 'selfService' as const },
     { icon: <RefreshCcw />, label: t.exchangeRate, query: "Latest Exchange Rates", type: 'exchangeRates' as const },
     { icon: <Bell />, label: t.notifyUs, query: "Notify Bank", type: 'notify' as const },
     { icon: <HelpCircle />, label: t.faqs, query: "Frequently Asked Questions", type: 'faqs' as const },
@@ -81,30 +94,38 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
       </SidebarHeader>
 
       <SidebarContent className="p-4 overflow-y-auto">
-        {/* Dynamic Categories */}
-        {Object.entries(groupedServices).map(([category, items]: [string, any]) => (
-          <SidebarGroup key={category} className="mb-4">
-            <SidebarGroupLabel className="px-2 pb-2 text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-2">
-              <span className="w-1 h-1 rounded-full bg-primary" />
-              {category}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {items.map((item: any) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      onClick={() => onAction({ type: 'service', query: item.title?.[language] || item.title?.['en'], payload: item })}
-                      className="h-10 w-full justify-between gap-3 hover:bg-primary/5 group"
-                    >
-                      <span className="font-medium text-sm truncate">{item.title?.[language] || item.title?.['en']}</span>
-                      <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+        {/* Clickable Grouped Categories */}
+        {mainCategories.map((cat) => (
+          <Collapsible key={cat.label} className="mb-2">
+            <CollapsibleTrigger asChild>
+              <SidebarMenuButton className="h-11 w-full justify-between hover:bg-primary/5 px-3">
+                <div className="flex items-center gap-3 font-bold text-primary">
+                  {cat.icon}
+                  <span className="text-sm">{cat.label}</span>
+                </div>
+                <ChevronDown className="w-4 h-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </SidebarMenuButton>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pl-6 space-y-1 mt-1 border-l-2 border-primary/10 ml-5">
+              {cat.items.length === 0 ? (
+                <p className="text-[10px] text-muted-foreground italic py-2">Coming soon...</p>
+              ) : (
+                cat.items.map((item: any) => (
+                  <SidebarMenuButton
+                    key={item.id}
+                    onClick={() => onAction({ type: 'service', query: item.title?.[language] || item.title?.['en'], payload: item })}
+                    className="h-9 w-full justify-between gap-3 hover:bg-primary/5 group px-3"
+                  >
+                    <span className="font-medium text-xs truncate">{item.title?.[language] || item.title?.['en']}</span>
+                    <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </SidebarMenuButton>
+                ))
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         ))}
+
+        <div className="my-6 border-t border-border/50" />
 
         {/* Default Common Menu */}
         <SidebarGroup>
