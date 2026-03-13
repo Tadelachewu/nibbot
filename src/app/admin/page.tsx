@@ -95,11 +95,12 @@ export default function AdminPage() {
     apiUrl: ''
   });
 
-  // Dynamically derive available KYC steps from defaults + existing services
+  // Dynamically derive available KYC steps from defaults + existing services + currently added steps
   const allAvailableKyc = useMemo(() => {
     const fromServices = services?.flatMap(s => s.kycRequirements || []) || [];
-    return Array.from(new Set([...DEFAULT_KYC, ...fromServices])).filter(Boolean);
-  }, [services]);
+    // Include the ones currently in 'newService.kyc' so custom additions appear immediately as checkboxes
+    return Array.from(new Set([...DEFAULT_KYC, ...fromServices, ...newService.kyc])).filter(Boolean);
+  }, [services, newService.kyc]);
 
   const handleAddFaq = () => {
     if (!newFaq.qEn || !newFaq.aEn) {
