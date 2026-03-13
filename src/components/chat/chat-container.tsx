@@ -20,7 +20,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   
-  // Persistence-derived data
   const [faqs, setFaqs] = useState<any[]>([]);
   const [aboutUs, setAboutUs] = useState<any>(null);
   const [rates, setRates] = useState<any[]>([]);
@@ -64,8 +63,11 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setKycStepIndex(0);
 
     if (type === 'faqs') {
-      const globalFaqs = localStore.getFaqs('general');
-      addMessage(t.faqs, 'bot', { type: 'faq', faqs: globalFaqs });
+      const targetServiceId = payload?.serviceId || 'general';
+      const targetedFaqs = localStore.getFaqs(targetServiceId);
+      const title = payload?.title ? `${payload.title} FAQs` : t.faqs;
+      
+      addMessage(title, 'bot', { type: 'faq', faqs: targetedFaqs });
     } else if (type === 'exchangeRates') {
       const currentRates = localStore.getRates();
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
@@ -83,11 +85,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
         setIsTyping(true);
-        // Display rich text content directly
         addMessage(`### ${svc.title.en}`, 'bot');
         addMessage(svc.manualContent?.en || "No details available for this service.", 'bot');
         
-        // Fetch and display specific FAQs for this service
         const serviceFaqs = localStore.getFaqs(svc.id);
         if (serviceFaqs.length > 0) {
           addMessage(language === 'en' ? "Related FAQs:" : "ተዛማጅ ጥያቄዎች፡", 'bot', { type: 'faq', faqs: serviceFaqs });
@@ -143,7 +143,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         return;
       }
 
-      // Standard AI analysis for general queries
       const result = await analyzeBankingQuery({
         query: queryText,
         history: messages.map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content })),

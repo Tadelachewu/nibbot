@@ -10,7 +10,8 @@ import {
   Info,
   ChevronRight,
   ShieldCheck,
-  ChevronDown
+  ChevronDown,
+  BookOpen
 } from 'lucide-react';
 import {
   Sidebar,
@@ -46,13 +47,11 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
   const [services, setServices] = useState<any[]>([]);
   const t = UI_STRINGS[language];
 
-  // Fetch from localStore to ensure persistence in this session/prototyping phase
   useEffect(() => {
     const loadServices = () => {
       setServices(localStore.getServices());
     };
     loadServices();
-    // Periodically sync or listen for storage events if needed
     window.addEventListener('storage', loadServices);
     return () => window.removeEventListener('storage', loadServices);
   }, []);
@@ -75,10 +74,9 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
     }
   ];
 
-  const defaultItems = [
+  const resources = [
     { icon: <RefreshCcw className="w-4 h-4" />, label: t.exchangeRate, query: "Latest Exchange Rates", type: 'exchangeRates' as const },
     { icon: <Bell className="w-4 h-4" />, label: t.notifyUs, query: "Notify Bank", type: 'notify' as const },
-    { icon: <HelpCircle className="w-4 h-4" />, label: t.faqs, query: "Frequently Asked Questions", type: 'faqs' as const },
     { icon: <Info className="w-4 h-4" />, label: t.aboutUs, query: "About Nib Bank", type: 'aboutUs' as const }
   ];
 
@@ -128,6 +126,44 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
           </Collapsible>
         ))}
 
+        {/* FAQ Explorer */}
+        <Collapsible defaultOpen className="mb-2">
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton className="h-11 w-full justify-between hover:bg-primary/5 px-3">
+              <div className="flex items-center gap-3 font-bold text-primary">
+                <HelpCircle className="w-4 h-4" />
+                <span className="text-sm">{t.faqs}</span>
+              </div>
+              <ChevronDown className="w-4 h-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pl-6 space-y-1 mt-1 border-l-2 border-primary/10 ml-5">
+            {/* General FAQ Trigger */}
+            <SidebarMenuButton
+              onClick={() => onAction({ type: 'faqs', query: "General FAQs", payload: { serviceId: 'general' } })}
+              className="h-9 w-full justify-between gap-3 hover:bg-primary/5 group px-3"
+            >
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-3 h-3 text-primary/60" />
+                <span className="font-medium text-xs">General FAQs</span>
+              </div>
+              <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+            </SidebarMenuButton>
+
+            {/* Per-Service FAQ Triggers */}
+            {bankInfoServices.map((svc: any) => (
+              <SidebarMenuButton
+                key={`faq-${svc.id}`}
+                onClick={() => onAction({ type: 'faqs', query: `${svc.title.en} FAQs`, payload: { serviceId: svc.id, title: svc.title.en } })}
+                className="h-9 w-full justify-between gap-3 hover:bg-primary/5 group px-3"
+              >
+                <span className="font-medium text-xs truncate">{svc.title.en}</span>
+                <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </SidebarMenuButton>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+
         <div className="my-6 border-t border-border/50" />
 
         {/* Global Common Menu */}
@@ -137,7 +173,7 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {defaultItems.map((item, idx) => (
+              {resources.map((item, idx) => (
                 <SidebarMenuItem key={idx}>
                   <SidebarMenuButton
                     onClick={() => onAction({ type: item.type, query: item.query })}
