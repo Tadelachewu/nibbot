@@ -2,6 +2,9 @@
 'use server';
 /**
  * @fileOverview A Genkit flow that utilizes OpenRouter's reasoning models to analyze banking queries.
+ * 
+ * This flow injects real-time banking context (FAQs, rates, etc.) into the AI prompt
+ * and uses OpenRouter's reasoning capabilities to provide accurate, multi-turn answers.
  */
 
 import { ai } from '@/ai/genkit';
@@ -18,9 +21,9 @@ const NibAIAnalysisInputSchema = z.object({
   history: z.array(OpenRouterMessageSchema).optional().default([]),
   language: z.string().optional().default('en'),
   contextData: z.object({
-    faqs: z.any(),
-    rates: z.any(),
-    aboutUs: z.any(),
+    faqs: z.any().optional(),
+    rates: z.any().optional(),
+    aboutUs: z.any().optional(),
   }).optional(),
 });
 
@@ -35,6 +38,12 @@ export type NibAIAnalysisOutput = z.infer<typeof NibAIAnalysisOutputSchema>;
 
 export async function analyzeBankingQuery(input: NibAIAnalysisInput): Promise<NibAIAnalysisOutput> {
   const apiKey = process.env.OPENROUTER_API_KEY;
+
+  if (!apiKey) {
+    return {
+      content: input.language === 'am' ? "ይቅርታ፣ የኤፒአይ ቁልፍ አልተዋቀረም።" : "I'm sorry, the AI service is not configured.",
+    };
+  }
 
   const systemPrompt = `You are Nib assistant, a helpful and highly intelligent virtual assistant for Nib International Bank.
 Use the provided banking context to answer user questions. 
@@ -51,30 +60,47 @@ Exchange Rates: ${JSON.stringify(input.contextData?.rates || [])}
 About Us: ${JSON.stringify(input.contextData?.aboutUs || 'Nib International Bank is a leading bank in Ethiopia.')}
 `;
 
+  // Prepare messages for OpenRouter, preserving reasoning_details for the model
   const messages = [
     { role: 'system', content: systemPrompt },
-    ...input.history,
+    ...input.history.map(m => ({
+      role: m.role,
+      content: m.content,
+      ...(m.reasoning_details ? { reasoning_details: m.reasoning_details } : {})
+    })),
     { role: 'user', content: input.query }
   ];
 
   try {
-    // Use Ollama (local) instead of OpenRouter. Ensure an Ollama server is reachable at OLLAMA_HOST or http://localhost:11434
-    const { callOllama } = await import('@/ai/ollama');
-    const { raw, message } = await callOllama(messages, process.env.OLLAMA_MODEL || 'llama3');
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        "model": "openai/gpt-oss-120b:free",
+        "messages": messages,
+        "reasoning": { "enabled": true }
+      })
+    });
 
-    if (!message) {
-      console.error('Ollama returned unexpected shape', raw);
-      throw new Error('Invalid response from Ollama');
+    const result = await response.json();
+    
+    if (result.error) {
+      throw new Error(result.error.message);
     }
 
+    const assistantMessage = result.choices[0].message;
+
     return {
-      content: message.content || message.text || '',
-      reasoning_details: message.reasoning_details || raw.reasoning_details || null
+      content: assistantMessage.content || '',
+      reasoning_details: assistantMessage.reasoning_details || null
     };
   } catch (error) {
-    console.error("Ollama Error:", error);
+    console.error("OpenRouter Error:", error);
     return {
-      content: input.language === 'am' ? "ይቅርታ፣ ቴክኒካዊ ችግር አጋጥሞኛል።" : "I apologize, I'm experiencing some technical difficulties.",
+      content: input.language === 'am' ? "ይቅርታ፣ ቴክኒካዊ ችግር አጋጥሞኛል። እባክዎ ቆይተው ይሞክሩ።" : "I apologize, I'm experiencing some technical difficulties. Please try again later.",
     };
   }
 }

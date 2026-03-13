@@ -1,52 +1,54 @@
+
 # Nib assistant | Nib International Bank
 
 This is a Next.js application integrated with Genkit for AI-powered banking assistance and Firebase for data management.
 
-## Getting Started in VS Code
+## 🚀 How It Works
 
-Follow these steps to get the project running locally on your machine.
+### 1. AI Reasoning Layer
+The app utilizes **Genkit** to define specialized "Flows." When a user asks a question:
+- The `nib-ai-analysis-flow` fetches live context from Firestore (FAQs, Rates, About Us).
+- It sends this context along with the conversation history to **OpenRouter** (`gpt-oss-120b:free`).
+- The model uses **Reasoning Mode** to analyze the query before generating a response in either English or Amharic.
+
+### 2. Real-time Data Sync
+- **Firestore**: Acts as the single source of truth for FAQs, Exchange Rates, and Services.
+- **Admin Panel (`/admin`)**: Allows bank administrators to update content without writing code. Changes are reflected instantly in the chatbot.
+- **LocalStore**: A client-side simulation layer that ensures the app remains functional even during initial setup or offline states.
+
+### 3. Smart UI Components
+The chat doesn't just return text. It renders:
+- **Tables**: For Exchange Rates.
+- **Accordions**: For searchable FAQs.
+- **Portals**: For external banking links.
+- **KYC Flows**: Multi-step verification (Account -> PIN) for sensitive queries.
+
+## 🛠 Getting Started in VS Code
 
 ### 1. Prerequisites
-- **Node.js**: Ensure you have Node.js (v18 or later) installed.
-- **VS Code Extensions**: Recommended to install the "ESLint" and "Tailwind CSS IntelliSense" extensions.
+- **Node.js**: v18 or later.
+- **VS Code Extensions**: ESLint, Tailwind CSS IntelliSense.
 
 ### 2. Environment Setup
-Create a `.env` file in the root directory and add your OpenRouter API key:
+Create a `.env` file in the root:
 ```env
-OPENROUTER_API_KEY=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
+OPENROUTER_API_KEY=sk-or-v1-...
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
 ```
 
 ### 3. Installation
-Open the VS Code terminal (Ctrl+`) and run:
 ```bash
 npm install
 ```
 
-### 4. Running the Development Server
-To start the Next.js application:
+### 4. Running the App
 ```bash
 npm run dev
 ```
 The app will be available at [http://localhost:9002](http://localhost:9002).
 
-### 5. Running Genkit (AI Debugging)
-To test and debug Genkit flows (reasoning, branch locator, etc.) in the Genkit UI:
+### 5. AI Debugging (Genkit)
 ```bash
 npm run genkit:dev
 ```
-This will open the Genkit Developer UI, usually at [http://localhost:4000](http://localhost:4000).
-
-## Project Structure
-- `/src/app`: Next.js pages and layouts.
-- `/src/app/admin`: The Admin Dashboard for managing FAQs and Services.
-- `/src/ai/flows`: Genkit AI reasoning and specialized banking flows.
-- `/src/components`: Reusable UI components (ShadCN).
-- `/src/firebase`: Firebase configuration and custom hooks.
-
-## Accessing the Admin Panel
-Navigate to [http://localhost:9002/admin](http://localhost:9002/admin) to manage:
-- FAQs (English/Amharic)
-- Exchange Rates (Manual/API toggle)
-- Banking Services
-- User Notifications/Reports
+Access the Genkit UI at [http://localhost:4000](http://localhost:4000) to test flows in isolation.
