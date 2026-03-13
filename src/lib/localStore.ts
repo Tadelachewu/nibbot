@@ -1,6 +1,7 @@
+
 type FAQ = { id: string; question: any; answer: any; order?: number };
 type Rate = { id: string; currency: string; buy: string; sell: string };
-type Service = { id: string; title: any; category?: string; kycRequirements?: string[] };
+type Service = { id: string; title: any; category?: string; kycRequirements?: string[]; manualContent?: any };
 
 const STORAGE_KEY = 'nibbot_local_data_v1';
 
@@ -88,8 +89,7 @@ export const localStore = {
         const data = read();
         data.rateConfig = cfg;
         write(data);
-    }
-    ,
+    },
     getNotifications() {
         return read().notifications || [];
     },

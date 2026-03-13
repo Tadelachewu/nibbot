@@ -14,14 +14,14 @@
             "am": { "type": "string" }
           }
         },
-        "category": { "type": "string", "description": "Group e.g. Accounts, Loans, Cards" },
+        "category": { "type": "string", "description": "Group e.g. Bank Service Info, Self Service" },
         "kycRequirements": {
           "type": "array",
           "items": {
             "type": "string",
             "enum": ["account", "phone", "pin", "otp", "document"]
           },
-          "description": "Sequential steps for authentication"
+          "description": "Sequential steps for authentication (Self Service only)"
         },
         "dataSource": {
           "type": "string",
@@ -33,9 +33,16 @@
           "enum": ["text", "table", "form", "chart"],
           "description": "How to render the result"
         },
-        "manualContent": { "type": "string", "description": "Knowledge base text for 'manual' source" }
+        "manualContent": {
+          "type": "object",
+          "description": "Knowledge base text for 'manual' source",
+          "properties": {
+            "en": { "type": "string" },
+            "am": { "type": "string" }
+          }
+        }
       },
-      "required": ["title", "category", "kycRequirements", "dataSource"]
+      "required": ["title", "category", "dataSource"]
     },
     "FAQ": {
       "title": "FAQ",

@@ -51,7 +51,8 @@ import {
   Database,
   Globe,
   LayoutDashboard,
-  ShieldCheck
+  ShieldCheck,
+  FileText
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -67,8 +68,6 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Language, UI_STRINGS } from '@/lib/i18n';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const CURRENCIES = ["USD", "EUR", "GBP", "AED", "SAR", "ETB", "KES", "DJF"];
@@ -107,6 +106,8 @@ export default function AdminPage() {
   const [newService, setNewService] = useState({ 
     titleEn: '', 
     titleAm: '', 
+    contentEn: '',
+    contentAm: '',
     category: SERVICE_CATEGORIES[0], 
     kyc: [] as string[],
     dataSource: 'manual' as const
@@ -124,7 +125,7 @@ export default function AdminPage() {
 
   const handleAddFaq = async () => {
     if (!newFaq.qEn && !newFaq.qAm) {
-      toast({ variant: "destructive", title: "Question required in at least one language" });
+      toast({ variant: "destructive", title: "Question required" });
       return;
     }
     try {
@@ -155,7 +156,7 @@ export default function AdminPage() {
 
   const handleAddRate = async () => {
     if (!newRate.currency || !newRate.buy || !newRate.sell) {
-      toast({ variant: "destructive", title: "Please fill all rate fields" });
+      toast({ variant: "destructive", title: "Please fill all fields" });
       return;
     }
     try {
@@ -177,19 +178,22 @@ export default function AdminPage() {
       return;
     }
     try {
+      const isInfo = newService.category === 'Bank Service Info';
       const docRef = await addDoc(collection(db!, 'services'), {
         title: { en: newService.titleEn, am: newService.titleAm },
+        manualContent: { en: newService.contentEn, am: newService.contentAm },
         category: newService.category,
-        kycRequirements: newService.kyc,
+        kycRequirements: isInfo ? [] : newService.kyc,
         dataSource: newService.dataSource
       });
       localStore.addService({ 
         title: { en: newService.titleEn, am: newService.titleAm }, 
+        manualContent: { en: newService.contentEn, am: newService.contentAm },
         category: newService.category, 
-        kycRequirements: newService.kyc,
+        kycRequirements: isInfo ? [] : newService.kyc,
         id: docRef.id 
       });
-      setNewService({ titleEn: '', titleAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual' });
+      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual' });
       toast({ title: "Service Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding service" });
@@ -206,11 +210,19 @@ export default function AdminPage() {
       });
 
       const defaultServices = [
-        { title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, category: "Bank Service Info", kycRequirements: [], dataSource: "api" },
-        { title: { en: "Exchange Rates", am: "የምንዛሬ ተመን" }, category: "Bank Service Info", kycRequirements: [], dataSource: "api" },
-        { title: { en: "FAQs", am: "ተደጋጋሚ ጥያቄዎች" }, category: "Bank Service Info", kycRequirements: [], dataSource: "manual" },
-        { title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, category: "Self Service", kycRequirements: ["account", "pin"], dataSource: "api" },
-        { title: { en: "New Account", am: "አዲስ ሂሳብ መክፈቻ" }, category: "Self Service", kycRequirements: ["phone", "otp"], dataSource: "manual" }
+        { 
+          title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, 
+          category: "Bank Service Info", 
+          kycRequirements: [], 
+          dataSource: "api",
+          manualContent: { en: "Find our branches across the country.", am: "በሀገሪቱ ያሉ ቅርንጫፎቻችንን ያግኙ።" }
+        },
+        { 
+          title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, 
+          category: "Self Service", 
+          kycRequirements: ["account", "pin"], 
+          dataSource: "api" 
+        }
       ];
 
       for (const s of defaultServices) {
@@ -219,9 +231,9 @@ export default function AdminPage() {
       }
 
       await setDoc(doc(db!, 'config', 'exchangeRate'), { source: 'manual', apiUrl: '' });
-      toast({ title: "Default data seeded successfully!" });
+      toast({ title: "Defaults seeded!" });
     } catch (e) {
-      toast({ variant: "destructive", title: "Error seeding data" });
+      toast({ variant: "destructive", title: "Error seeding" });
     }
   };
 
@@ -247,8 +259,6 @@ export default function AdminPage() {
               {t.chatbot}
             </a>
           </Button>
-
-          <div className="w-px h-6 bg-border mx-2" />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -331,10 +341,9 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Banking Services Configuration</CardTitle>
-                <CardDescription>Manage items for Bank Service Info and Self Service categories.</CardDescription>
+                <CardDescription>Configure menu items and their behaviors.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-8">
-                {/* New Service Form */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
                   <div className="space-y-4">
                     <div className="space-y-2">
@@ -358,31 +367,40 @@ export default function AdminPage() {
                   </div>
                   
                   <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold flex items-center gap-2"><ShieldCheck className="w-3 h-3"/> KYC Requirements</label>
-                      <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-background">
-                        {["account", "phone", "pin", "otp", "document"].map(k => (
-                          <div key={k} className="flex items-center space-x-2">
-                            <Checkbox 
-                              id={`kyc-${k}`} 
-                              checked={newService.kyc.includes(k)}
-                              onCheckedChange={(checked) => {
-                                const next = checked 
-                                  ? [...newService.kyc, k] 
-                                  : newService.kyc.filter(x => x !== k);
-                                setNewService({...newService, kyc: next});
-                              }}
-                            />
-                            <label htmlFor={`kyc-${k}`} className="text-xs capitalize">{k}</label>
-                          </div>
-                        ))}
+                    {newService.category === 'Self Service' ? (
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold flex items-center gap-2"><ShieldCheck className="w-3 h-3"/> KYC Requirements</label>
+                        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-background">
+                          {["account", "phone", "pin", "otp", "document"].map(k => (
+                            <div key={k} className="flex items-center space-x-2">
+                              <Checkbox 
+                                id={`kyc-${k}`} 
+                                checked={newService.kyc.includes(k)}
+                                onCheckedChange={(checked) => {
+                                  const next = checked 
+                                    ? [...newService.kyc, k] 
+                                    : newService.kyc.filter(x => x !== k);
+                                  setNewService({...newService, kyc: next});
+                                }}
+                              />
+                              <label htmlFor={`kyc-${k}`} className="text-xs capitalize">{k}</label>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                    <Button onClick={handleAddService} className="w-full gap-2 h-10 mt-2"><Plus className="w-4 h-4" /> Add Service Item</Button>
+                    ) : (
+                      <div className="space-y-4">
+                        <label className="text-xs font-bold flex items-center gap-2"><FileText className="w-3 h-3"/> Service Content (Optional)</label>
+                        <div className="space-y-2">
+                          <Textarea placeholder="Content (EN)" value={newService.contentEn} onChange={e => setNewService({...newService, contentEn: e.target.value})} className="h-20" />
+                          <Textarea placeholder="Content (AM)" value={newService.contentAm} onChange={e => setNewService({...newService, contentAm: e.target.value})} className="h-20" />
+                        </div>
+                      </div>
+                    )}
+                    <Button onClick={handleAddService} className="w-full gap-2 h-10 mt-2"><Plus className="w-4 h-4" /> Add Service</Button>
                   </div>
                 </div>
 
-                {/* Services List Grouped by Category */}
                 <div className="space-y-8">
                   {SERVICE_CATEGORIES.map(cat => (
                     <div key={cat} className="space-y-4">
@@ -392,21 +410,27 @@ export default function AdminPage() {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {services?.filter(s => s.category === cat).map(service => (
-                          <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/5 transition-colors">
-                            <div className="space-y-1">
+                          <div key={service.id} className="flex flex-col p-4 border rounded-lg hover:bg-muted/5 transition-colors group">
+                            <div className="flex items-center justify-between mb-2">
                               <p className="font-bold text-sm">{service.title?.[adminLanguage] || service.title?.en}</p>
-                              <div className="flex gap-1">
-                                {service.kycRequirements?.map((k: string) => (
-                                  <Badge key={k} variant="secondary" className="text-[9px] px-1.5 h-4 uppercase">{k}</Badge>
-                                ))}
-                                {(!service.kycRequirements || service.kycRequirements.length === 0) && (
-                                  <span className="text-[10px] text-muted-foreground italic">No security required</span>
-                                )}
-                              </div>
+                              <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
                             </div>
-                            <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'services', service.id))} className="text-destructive hover:bg-destructive/10">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            {service.category === 'Self Service' ? (
+                                <div className="flex gap-1 flex-wrap">
+                                  {service.kycRequirements?.map((k: string) => (
+                                    <Badge key={k} variant="secondary" className="text-[9px] px-1.5 h-4 uppercase">{k}</Badge>
+                                  ))}
+                                  {(!service.kycRequirements || service.kycRequirements.length === 0) && (
+                                    <span className="text-[10px] text-muted-foreground italic">No security required</span>
+                                  )}
+                                </div>
+                            ) : (
+                                <p className="text-[10px] text-muted-foreground line-clamp-2">
+                                  {service.manualContent?.[adminLanguage] || service.manualContent?.en || "No direct content configured."}
+                                </p>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -424,24 +448,18 @@ export default function AdminPage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-bold flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-primary" />
-                    {t.english} {t.content}
-                  </label>
+                  <label className="text-sm font-bold">{t.english}</label>
                   <Textarea
                     className="min-h-[150px]"
-                    placeholder={aboutUs?.content?.en || "Enter English content..."}
+                    placeholder={aboutUs?.content?.en || "English content..."}
                     onChange={e => setEditingAbout({ ...editingAbout, en: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-bold flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-primary" />
-                    {t.amharic} {t.content}
-                  </label>
+                  <label className="text-sm font-bold">{t.amharic}</label>
                   <Textarea
                     className="min-h-[150px]"
-                    placeholder={aboutUs?.content?.am || "Enter Amharic content..."}
+                    placeholder={aboutUs?.content?.am || "Amharic content..."}
                     onChange={e => setEditingAbout({ ...editingAbout, am: e.target.value })}
                   />
                 </div>
@@ -453,9 +471,7 @@ export default function AdminPage() {
           <TabsContent value="rates">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>{t.exchangeRate}</span>
-                </CardTitle>
+                <CardTitle>{t.exchangeRate}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border p-6 rounded-lg bg-muted/20 items-end">
