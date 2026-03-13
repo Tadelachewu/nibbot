@@ -10,8 +10,7 @@ import {
   ChevronRight,
   ShieldCheck,
   ChevronDown,
-  BookOpen,
-  MessageCircleQuestion
+  BookOpen
 } from 'lucide-react';
 import {
   Sidebar,
@@ -33,7 +32,7 @@ import {
 import { localStore } from '@/lib/localStore';
 
 interface AppSidebarAction {
-  type: 'exchangeRates' | 'notify' | 'faqs' | 'aboutUs' | 'service' | 'branch' | 'other' | 'bankServicesInfo' | 'selfService' | 'askQuestion';
+  type: 'exchangeRates' | 'notify' | 'faqs' | 'aboutUs' | 'service' | 'branch' | 'other' | 'bankServicesInfo' | 'selfService';
   query: string;
   payload?: any;
 }
@@ -76,7 +75,6 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
 
   const resources = [
     { icon: <RefreshCcw className="w-4 h-4" />, label: t.exchangeRate, query: "Latest Exchange Rates", type: 'exchangeRates' as const },
-    { icon: <MessageCircleQuestion className="w-4 h-4" />, label: t.askQuestion, query: "Ask a Question", type: 'askQuestion' as const },
     { icon: <Bell className="w-4 h-4" />, label: t.notifyUs, query: "Notify Bank", type: 'notify' as const },
     { icon: <Info className="w-4 h-4" />, label: t.aboutUs, query: "About Nib Bank", type: 'aboutUs' as const }
   ];

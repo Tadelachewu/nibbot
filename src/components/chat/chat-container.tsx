@@ -43,7 +43,9 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
   const [activeAuthService, setActiveAuthService] = useState<any | null>(null);
   const [kycStepIndex, setKycStepIndex] = useState<number>(0);
   const [reportingMode, setReportingMode] = useState(false);
-  const [askQuestionMode, setAskQuestionMode] = useState(false);
+  
+  const [askQuestionState, setAskQuestionState] = useState<'IDLE' | 'AWAITING_EMAIL' | 'AWAITING_QUESTION'>('IDLE');
+  const [userEmail, setUserEmail] = useState('');
   const [selectedReportType, setSelectedReportType] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -74,14 +76,22 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
     setActiveAuthService(null);
     setKycStepIndex(0);
     setReportingMode(false);
-    setAskQuestionMode(false);
+    setAskQuestionState('IDLE');
     setSelectedReportType(null);
 
     if (type === 'faqs') {
       const targetServiceId = payload?.serviceId || 'general';
       const targetedFaqs = localStore.getFaqs(targetServiceId);
       const title = payload?.title ? `${payload.title} FAQs` : t.faqs;
-      addMessage(title, 'bot', { type: 'faq', faqs: targetedFaqs });
+      addMessage(title, 'bot', { 
+        type: 'faq', 
+        faqs: targetedFaqs,
+        showAskCta: true,
+        onAskClick: () => {
+          setAskQuestionState('AWAITING_EMAIL');
+          addMessage(t.emailPrompt, 'bot');
+        }
+      });
     } else if (type === 'exchangeRates') {
       const currentRates = localStore.getRates();
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: currentRates });
@@ -125,11 +135,6 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
           }
         });
       }
-    } else if (type === 'askQuestion') {
-      setAskQuestionMode(true);
-      addMessage(language === 'en' 
-        ? "Please type your question for our experts. We will review and get back to you." 
-        : "እባክዎ ለባለሙያዎቻችን ጥያቄዎን ያስገቡ። ጥያቄዎን መርምረን እንመለስልዎታለን።", 'bot');
     } else if (type === 'service') {
       const svc = payload;
       if (svc.category === 'Bank Service Info') {
@@ -138,7 +143,15 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         addMessage(svc.manualContent?.en || "No details available for this service.", 'bot');
         const serviceFaqs = localStore.getFaqs(svc.id);
         if (serviceFaqs.length > 0) {
-          addMessage(language === 'en' ? "Related FAQs:" : "ተዛማጅ ጥያቄዎች፡", 'bot', { type: 'faq', faqs: serviceFaqs });
+          addMessage(language === 'en' ? "Related FAQs:" : "ተዛማጅ ጥያቄዎች፡", 'bot', { 
+            type: 'faq', 
+            faqs: serviceFaqs,
+            showAskCta: true,
+            onAskClick: () => {
+              setAskQuestionState('AWAITING_EMAIL');
+              addMessage(t.emailPrompt, 'bot');
+            }
+          });
         }
         setIsTyping(false);
       } else if (svc.category === 'Self Service') {
@@ -178,16 +191,26 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
         return;
       }
 
-      if (askQuestionMode) {
+      if (askQuestionState === 'AWAITING_EMAIL') {
+        setUserEmail(queryText);
+        setAskQuestionState('AWAITING_QUESTION');
+        addMessage(t.questionPrompt, 'bot');
+        setIsTyping(false);
+        return;
+      }
+
+      if (askQuestionState === 'AWAITING_QUESTION') {
         localStore.addNotification({
           message: queryText,
           type: 'User FAQ',
+          email: userEmail,
           userId: 'Anonymous'
         });
         addMessage(language === 'en' 
           ? "Your question has been sent to our team. Thank you!" 
           : "ጥያቄዎ ለቡድናችን ተልኳል። እናመሰግናለን!", 'bot');
-        setAskQuestionMode(false);
+        setAskQuestionState('IDLE');
+        setUserEmail('');
         setIsTyping(false);
         return;
       }

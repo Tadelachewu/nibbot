@@ -38,7 +38,7 @@ import {
   AlertTriangle,
   MessageCircleQuestion,
   CheckCircle,
-  ExternalLink
+  Mail
 } from 'lucide-react';
 import { Language, UI_STRINGS } from '@/lib/i18n';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -246,7 +246,6 @@ export default function AdminPage() {
     setAnsweringQuestion(null);
     setQuestionAnswer('');
     toast({ title: "Loaded into FAQ form. Please select a category and save." });
-    // Scroll to FAQ form
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -387,10 +386,17 @@ export default function AdminPage() {
                         <Card key={q.id} className="bg-background">
                           <CardContent className="p-6 space-y-4">
                             <div className="flex items-start justify-between">
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <Badge variant="outline" className="text-[9px]"><Clock className="w-2.5 h-2.5 mr-1"/> {new Date(q.timestamp).toLocaleDateString()}</Badge>
-                                  <Badge className="text-[9px] bg-accent/10 text-accent uppercase">Pending Inquiry</Badge>
+                              <div className="space-y-1 w-full">
+                                <div className="flex items-center justify-between gap-2 mb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className="text-[9px]"><Clock className="w-2.5 h-2.5 mr-1"/> {new Date(q.timestamp).toLocaleDateString()}</Badge>
+                                    <Badge className="text-[9px] bg-accent/10 text-accent uppercase">Pending Inquiry</Badge>
+                                  </div>
+                                  {q.email && (
+                                    <Badge variant="outline" className="text-[9px] gap-1 px-2">
+                                      <Mail className="w-2.5 h-2.5" /> {q.email}
+                                    </Badge>
+                                  )}
                                 </div>
                                 <p className="font-bold text-sm text-primary">" {q.message} "</p>
                               </div>

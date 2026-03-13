@@ -1,9 +1,8 @@
-
 "use client";
 
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { BrainCircuit, ExternalLink, Table as TableIcon, ChevronDown, ChevronUp } from 'lucide-react';
+import { BrainCircuit, ExternalLink, Table as TableIcon, ChevronDown, ChevronUp, MessageCircleQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Language, UI_STRINGS } from '@/lib/i18n';
@@ -138,20 +137,34 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
 
               {/* FAQ Accordion rendering */}
               {message.data.type === 'faq' && message.data.faqs && (
-                <Card className="border-accent/20">
-                  <Accordion type="single" collapsible className="w-full">
-                    {message.data.faqs.map((faq: any, idx: number) => (
-                      <AccordionItem key={idx} value={`item-${idx}`} className="border-b last:border-0 px-3">
-                        <AccordionTrigger className="text-[11px] py-3 font-semibold text-primary hover:no-underline text-left">
-                          {faq.question[language] || faq.question['en']}
-                        </AccordionTrigger>
-                        <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed prose prose-sm max-w-none">
-                          <div dangerouslySetInnerHTML={{ __html: faq.answer[language] || faq.answer['en'] }} />
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </Card>
+                <div className="space-y-3">
+                  <Card className="border-accent/20">
+                    <Accordion type="single" collapsible className="w-full">
+                      {message.data.faqs.map((faq: any, idx: number) => (
+                        <AccordionItem key={idx} value={`item-${idx}`} className="border-b last:border-0 px-3">
+                          <AccordionTrigger className="text-[11px] py-3 font-semibold text-primary hover:no-underline text-left">
+                            {faq.question[language] || faq.question['en']}
+                          </AccordionTrigger>
+                          <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed prose prose-sm max-w-none">
+                            <div dangerouslySetInnerHTML={{ __html: faq.answer[language] || faq.answer['en'] }} />
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </Card>
+                  
+                  {message.data.showAskCta && (
+                    <Button 
+                      onClick={message.data.onAskClick}
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full bg-accent/5 border-accent/30 text-accent hover:bg-accent/10 gap-2 text-[10px] h-9"
+                    >
+                      <MessageCircleQuestion className="w-3.5 h-3.5" />
+                      {t.faqCta}
+                    </Button>
+                  )}
+                </div>
               )}
 
               {/* Portal Redirection */}

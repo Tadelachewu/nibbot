@@ -1,4 +1,3 @@
-
 type FAQ = { 
   id: string; 
   question: { en: string }; 
@@ -25,6 +24,7 @@ type Notification = {
   message: string; 
   type: string; 
   userId?: string;
+  email?: string;
   timestamp: string; 
   status: 'new' | 'read' | 'resolved'; 
 };
