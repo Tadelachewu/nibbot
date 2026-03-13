@@ -107,17 +107,17 @@ export function ChatMessage({ message, language }: ChatMessageProps) {
                 </Card>
               )}
 
-              {/* FAQ Accordion rendering */}
+              {/* FAQ Accordion rendering - Fallback to English if Amharic is empty */}
               {message.data.type === 'faq' && message.data.faqs && (
                 <Card className="border-accent/20">
                   <Accordion type="single" collapsible className="w-full">
                     {message.data.faqs.map((faq: any, idx: number) => (
                       <AccordionItem key={idx} value={`item-${idx}`} className="border-b last:border-0 px-3">
                         <AccordionTrigger className="text-[11px] py-3 font-semibold text-primary hover:no-underline text-left">
-                          {faq.question[language]}
+                          {faq.question[language] || faq.question['en']}
                         </AccordionTrigger>
                         <AccordionContent className="text-[10px] text-muted-foreground leading-relaxed prose prose-sm max-w-none">
-                          <div dangerouslySetInnerHTML={{ __html: faq.answer[language] }} />
+                          <div dangerouslySetInnerHTML={{ __html: faq.answer[language] || faq.answer['en'] }} />
                         </AccordionContent>
                       </AccordionItem>
                     ))}

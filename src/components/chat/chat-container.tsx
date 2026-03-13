@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from 'react';
@@ -9,13 +10,12 @@ import { branchContactLocator } from '@/ai/flows/branch-contact-locator-flow';
 import { getServiceApplicationGuidance } from '@/ai/flows/service-application-guidance';
 import { useToast } from '@/hooks/use-toast';
 import { Language, UI_STRINGS } from '@/lib/i18n';
-import { Building2, ShieldCheck, Loader2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import {
   useCollection,
   useDoc,
   useFirestore
 } from '@/firebase';
-import { localStore } from '@/lib/localStore';
 import {
   collection,
   doc,
@@ -78,7 +78,6 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
   }, [messages, isTyping]);
 
   const showContext = async (type: string, query: string, payload?: any) => {
-    // Reset any ongoing auth/notifications when switching via sidebar
     setActiveAuthService(null);
     setNotificationState(false);
     
@@ -88,13 +87,37 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       const ratesData = (rateConfig?.source === 'api') ? await MOCK_API.getExchangeRates() : rates;
       addMessage(t.exchangeRate, 'bot', { type: 'table', rates: ratesData });
     } else if (type === 'aboutUs') {
-      const content = aboutUs?.content?.[language] || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
-      addMessage(content, 'bot');
+      const content = aboutUs?.content?.en || (language === 'en' ? "Information not available." : "መረጃው አልተገኘም።");
+      // If it's Amharic and we only have English, we could run it through AI, but for immediate sidebar clicks we display English or a prompt.
+      // Better: trigger AI reasoning for multilingual about us if not explicitly provided
+      if (language === 'am' && aboutUs?.content?.en) {
+        setIsTyping(true);
+        const result = await analyzeBankingQuery({
+          query: "Tell me about Nib Bank based on the context.",
+          language,
+          contextData: { aboutUs: aboutUs.content.en }
+        });
+        addMessage(result.content, 'bot');
+        setIsTyping(false);
+      } else {
+        addMessage(content, 'bot');
+      }
     } else if (type === 'service') {
       const svc = payload;
       
-      if (svc.category === 'Bank Service Info' && svc.manualContent?.[language]) {
-        addMessage(svc.manualContent[language], 'bot');
+      if (svc.category === 'Bank Service Info' && svc.manualContent?.en) {
+        // If user is in Amharic, translate the manual content via AI
+        if (language === 'am') {
+          setIsTyping(true);
+          const result = await analyzeBankingQuery({
+            query: `Translate or summarize this banking info: ${svc.manualContent.en}`,
+            language,
+          });
+          addMessage(result.content, 'bot');
+          setIsTyping(false);
+        } else {
+          addMessage(svc.manualContent.en, 'bot');
+        }
       } else if (svc.category === 'Self Service') {
         if (svc.kycRequirements && svc.kycRequirements.length > 0) {
           setActiveAuthService(svc);
@@ -107,7 +130,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           executeServiceAction(svc);
         }
       } else {
-        addMessage(svc.title?.[language] || svc.title?.en || query, 'bot');
+        addMessage(svc.title?.en || query, 'bot');
       }
     } else if (type === 'bankServicesInfo' || type === 'selfService') {
       const filtered = services?.filter((s: any) => s.category === (type === 'bankServicesInfo' ? 'Bank Service Info' : 'Self Service')) || [];
@@ -124,12 +147,11 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
 
   const executeServiceAction = async (service: any) => {
     setIsTyping(true);
-    // Simulate API call if URL is present
     if (service.apiUrl) {
       await new Promise(resolve => setTimeout(resolve, 1500));
       addMessage(language === 'en' ? `Action completed via endpoint: ${service.apiUrl}` : `በዚህ አድራሻ ተግባሩ ተከናውኗል፡ ${service.apiUrl}`, 'bot');
     } else {
-      addMessage(language === 'en' ? `Service '${service.title?.en}' has been activated.` : `'${service.title?.[language] || service.title?.en}' አገልግሎት ተጀምሯል።`, 'bot');
+      addMessage(language === 'en' ? `Service '${service.title?.en}' has been activated.` : `'${service.title?.en}' አገልግሎት ተጀምሯል።`, 'bot');
     }
     setIsTyping(false);
   };
@@ -177,7 +199,6 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
           setIsTyping(false);
           return;
         } else {
-          // Auth Complete
           addMessage(language === 'en' ? "Verification successful. Processing your request..." : "ማረጋገጫው ተሳክቷል። ጥያቄዎን በማስተናገድ ላይ ነን...", 'bot');
           await executeServiceAction(activeAuthService);
           setActiveAuthService(null);
@@ -191,7 +212,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         if (notificationStep === 'selectService') {
           const candidates = services || [];
           const choice = queryText.trim();
-          let selected = candidates.find((s: any, idx: number) => (idx + 1).toString() === choice || (s.title?.[language] || s.title?.en || '').toLowerCase().includes(choice.toLowerCase()));
+          let selected = candidates.find((s: any, idx: number) => (idx + 1).toString() === choice || (s.title?.en || '').toLowerCase().includes(choice.toLowerCase()));
 
           if (!selected) {
             addMessage(language === 'en' ? "Please reply with a valid service number or name." : "እባክዎን ትክክለኛ የአገልግሎት ቁጥር ወይም ስም ያስገቡ።", 'bot');
@@ -201,7 +222,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
 
           setNotificationService(selected);
           setNotificationStep('message');
-          addMessage(language === 'en' ? `What is your message regarding '${selected.title?.[language] || selected.title?.en}'?` : `ስለ '${selected.title?.[language] || selected.title?.en}' ምን መልዕክት ማስተላለፍ ይፈልጋሉ?`, 'bot');
+          addMessage(language === 'en' ? `What is your message regarding '${selected.title?.en}'?` : `ስለ '${selected.title?.en}' ምን መልዕክት ማስተላለፍ ይፈልጋሉ?`, 'bot');
           setIsTyping(false);
           return;
         }
@@ -225,7 +246,7 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
       if (lowerQuery.includes('notify') || lowerQuery.includes('report')) {
         const candidates = services || [];
         let listText = language === 'en' ? 'Select a service for your report:\n' : 'ለሪፖርትዎ አገልግሎት ይምረጡ:\n';
-        candidates.forEach((s: any, idx: number) => listText += `${idx + 1}. ${s.title?.[language] || s.title?.en}\n`);
+        candidates.forEach((s: any, idx: number) => listText += `${idx + 1}. ${s.title?.en}\n`);
         addMessage(listText, 'bot');
         setNotificationState(true);
         setNotificationStep('selectService');
@@ -246,12 +267,16 @@ export function ChatContainer({ language, onLanguageChange, sidebarAction }: Cha
         addMessage(t.faqs, 'bot', { type: 'faq', faqs: faqs || [] });
       }
       else {
-        // AI Reasoning Model
+        // AI Reasoning Model - Injects English context; AI handles translation to Amharic if needed
         const result = await analyzeBankingQuery({
           query: queryText,
           history: messages.map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content })),
           language,
-          contextData: { faqs, rates, aboutUs: aboutUs?.content?.[language] }
+          contextData: { 
+            faqs: faqs?.map(f => ({ q: f.question.en, a: f.answer.en })), 
+            rates, 
+            aboutUs: aboutUs?.content?.en 
+          }
         });
         addMessage(result.content, 'bot', null, result.reasoning_details);
       }

@@ -50,8 +50,7 @@ import {
   Database,
   ShieldCheck,
   FileText,
-  Link as LinkIcon,
-  X
+  Link as LinkIcon
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -108,16 +107,14 @@ export default function AdminPage() {
     return Array.from(new Set(combined)).filter(Boolean);
   }, [services, additionalKyc]);
 
-  // Form States
-  const [newFaq, setNewFaq] = useState({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
-  const [editingAbout, setEditingAbout] = useState({ en: '', am: '' });
+  // Form States - Amharic inputs removed as per request
+  const [newFaq, setNewFaq] = useState({ qEn: '', aEn: '', order: 0 });
+  const [editingAbout, setEditingAbout] = useState({ en: '' });
   const [newRate, setNewRate] = useState({ currency: '', buy: '', sell: '' });
   const [customKycName, setCustomKycName] = useState('');
   const [newService, setNewService] = useState({ 
     titleEn: '', 
-    titleAm: '', 
     contentEn: '',
-    contentAm: '',
     category: SERVICE_CATEGORIES[0],
     kyc: [] as string[],
     dataSource: 'manual' as const,
@@ -135,17 +132,17 @@ export default function AdminPage() {
   }, [rateConfig]);
 
   const handleAddFaq = async () => {
-    if (!newFaq.qEn && !newFaq.qAm) {
+    if (!newFaq.qEn) {
       toast({ variant: "destructive", title: "Question required" });
       return;
     }
     try {
       await addDoc(collection(db!, 'faqs'), {
-        question: { en: newFaq.qEn, am: newFaq.qAm },
-        answer: { en: newFaq.aEn, am: newFaq.aAm },
+        question: { en: newFaq.qEn },
+        answer: { en: newFaq.aEn },
         order: Number(newFaq.order)
       });
-      setNewFaq({ qEn: '', qAm: '', aEn: '', aAm: '', order: 0 });
+      setNewFaq({ qEn: '', aEn: '', order: 0 });
       toast({ title: "FAQ Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding FAQ" });
@@ -155,7 +152,7 @@ export default function AdminPage() {
   const handleUpdateAbout = async () => {
     try {
       await setDoc(doc(db!, 'config', 'aboutUs'), {
-        content: { en: editingAbout.en || aboutUs?.content?.en || '', am: editingAbout.am || aboutUs?.content?.am || '' }
+        content: { en: editingAbout.en || aboutUs?.content?.en || '' }
       }, { merge: true });
       toast({ title: "About Us Updated" });
     } catch (e) {
@@ -181,21 +178,21 @@ export default function AdminPage() {
   };
 
   const handleAddService = async () => {
-    if (!newService.titleEn && !newService.titleAm) {
+    if (!newService.titleEn) {
       toast({ variant: "destructive", title: "Title required" });
       return;
     }
     try {
       const isInfo = newService.category === 'Bank Service Info';
       await addDoc(collection(db!, 'services'), {
-        title: { en: newService.titleEn, am: newService.titleAm },
-        manualContent: { en: newService.contentEn, am: newService.contentAm },
+        title: { en: newService.titleEn },
+        manualContent: { en: newService.contentEn },
         category: newService.category,
         kycRequirements: isInfo ? [] : newService.kyc,
         dataSource: newService.category === 'Self Service' && newService.apiUrl ? 'api' : 'manual',
         apiUrl: newService.apiUrl || ''
       });
-      setNewService({ titleEn: '', titleAm: '', contentEn: '', contentAm: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual', apiUrl: '' });
+      setNewService({ titleEn: '', contentEn: '', category: SERVICE_CATEGORIES[0], kyc: [], dataSource: 'manual', apiUrl: '' });
       toast({ title: "Service Added" });
     } catch (e) {
       toast({ variant: "destructive", title: "Error adding service" });
@@ -223,21 +220,20 @@ export default function AdminPage() {
     try {
       await setDoc(doc(db!, 'config', 'aboutUs'), {
         content: {
-          en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services.",
-          am: "ኒብ ኢንተርናሽናል ባንክ (ኒብ) ግንቦት 18 ቀን 1991 ዓ.ም. ተመሠረተ። ባንኩ ዘመናዊ የባንክ አገልግሎቶችን ለደንበኞቹ በማቅረብ ላይ ይገኛል።"
+          en: "Nib International Bank (NIB) was established on May 26, 1999. It is committed to providing efficient and customer-oriented banking services."
         }
       });
 
       const defaultServices = [
         { 
-          title: { en: "Branch Locator", am: "ቅርንጫፍ መፈለጊያ" }, 
+          title: { en: "Branch Locator" }, 
           category: "Bank Service Info", 
           kycRequirements: [], 
           dataSource: "api",
-          manualContent: { en: "<p>Find our branches across the country.</p>", am: "<p>በሀገሪቱ ያሉ ቅርንጫፎቻችንን ያግኙ።</p>" }
+          manualContent: { en: "<p>Find our branches across the country.</p>" }
         },
         { 
-          title: { en: "Balance Inquiry", am: "የሂሳብ መጠየቂያ" }, 
+          title: { en: "Balance Inquiry" }, 
           category: "Self Service", 
           kycRequirements: ["account", "pin"], 
           dataSource: "api",
@@ -279,19 +275,6 @@ export default function AdminPage() {
             </a>
           </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2 h-9 border-accent/20">
-                <Languages className="w-4 h-4 text-accent" />
-                <span className="font-semibold">{adminLanguage === 'en' ? 'English' : 'አማርኛ'}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setAdminLanguage('en')}>English</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setAdminLanguage('am')}>አማርኛ</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
           <Button
             variant="outline"
             size="icon"
@@ -318,7 +301,7 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Banking Services Configuration</CardTitle>
-                <CardDescription>Configure menu items, their behaviors, and sequential security.</CardDescription>
+                <CardDescription>Configure menu items and their behaviors. Use English for all content; the bot will handle translation for users.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
@@ -339,8 +322,7 @@ export default function AdminPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <Input placeholder="Service Title (EN)" value={newService.titleEn} onChange={e => setNewService({...newService, titleEn: e.target.value})} />
-                    <Input placeholder="Service Title (AM)" value={newService.titleAm} onChange={e => setNewService({...newService, titleAm: e.target.value})} />
+                    <Input placeholder="Service Title" value={newService.titleEn} onChange={e => setNewService({...newService, titleEn: e.target.value})} />
                     
                     {newService.category === 'Self Service' && (
                       <div className="space-y-2 pt-2 border-t">
@@ -410,17 +392,10 @@ export default function AdminPage() {
                         <label className="text-xs font-bold flex items-center gap-2"><FileText className="w-3 h-3"/> Service Content (Optional)</label>
                         <div className="space-y-4">
                           <div className="space-y-1">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground">English Content</span>
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground">Description</span>
                             <RichTextEditor 
                               value={newService.contentEn} 
                               onChange={val => setNewService({...newService, contentEn: val})} 
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground">Amharic Content</span>
-                            <RichTextEditor 
-                              value={newService.contentAm} 
-                              onChange={val => setNewService({...newService, contentAm: val})} 
                             />
                           </div>
                         </div>
@@ -428,7 +403,7 @@ export default function AdminPage() {
                     )}
                     <Button onClick={handleAddService} className="w-full gap-2 h-11 mt-2 font-bold shadow-sm transition-all hover:translate-y-[-1px]">
                       <Plus className="w-4 h-4" /> 
-                      {adminLanguage === 'en' ? 'Create Service' : 'አገልግሎት ፍጠር'}
+                      Create Service
                     </Button>
                   </div>
                 </div>
@@ -449,7 +424,7 @@ export default function AdminPage() {
                               </Button>
                             </div>
                             <div className="flex items-center gap-2 mb-2">
-                              <p className="font-bold text-sm text-primary">{(service as any).title?.[adminLanguage] || (service as any).title?.en}</p>
+                              <p className="font-bold text-sm text-primary">{(service as any).title?.en}</p>
                             </div>
                             
                             {(service as any).category === 'Self Service' ? (
@@ -474,7 +449,7 @@ export default function AdminPage() {
                             ) : (
                                 <div 
                                   className="text-[10px] text-muted-foreground line-clamp-3 bg-muted/10 p-2 rounded italic prose-sm prose-compact"
-                                  dangerouslySetInnerHTML={{ __html: (service as any).manualContent?.[adminLanguage] || (service as any).manualContent?.en || "No direct content configured." }}
+                                  dangerouslySetInnerHTML={{ __html: (service as any).manualContent?.en || "No direct content configured." }}
                                 />
                             )}
                           </div>
@@ -491,21 +466,15 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t.faqs}</CardTitle>
-                <CardDescription>{t.manageBotContent}</CardDescription>
+                <CardDescription>Add FAQs in English. The bot will translate them for Amharic users.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border p-6 rounded-lg bg-muted/20">
+                <div className="grid grid-cols-1 gap-6 border p-6 rounded-lg bg-muted/20">
                   <div className="space-y-4">
-                    <h3 className="font-bold text-sm text-primary underline">{t.english}</h3>
-                    <Input placeholder={`${t.question} (EN)`} value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
-                    <Textarea placeholder={`${t.answer} (EN)`} value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
+                    <Input placeholder="Question" value={newFaq.qEn} onChange={e => setNewFaq({ ...newFaq, qEn: e.target.value })} />
+                    <Textarea placeholder="Answer" value={newFaq.aEn} onChange={e => setNewFaq({ ...newFaq, aEn: e.target.value })} />
                   </div>
-                  <div className="space-y-4">
-                    <h3 className="font-bold text-sm text-primary underline">{t.amharic}</h3>
-                    <Input placeholder={`${t.question} (AM)`} value={newFaq.qAm} onChange={e => setNewFaq({ ...newFaq, qAm: e.target.value })} />
-                    <Textarea placeholder={`${t.answer} (AM)`} value={newFaq.aAm} onChange={e => setNewFaq({ ...newFaq, aAm: e.target.value })} />
-                  </div>
-                  <div className="md:col-span-2 flex gap-4 items-end">
+                  <div className="flex gap-4 items-end">
                     <div className="flex-1 space-y-2">
                       <label className="text-xs font-bold">{t.order}</label>
                       <Input type="number" placeholder={t.order} value={newFaq.order} onChange={e => setNewFaq({ ...newFaq, order: Number(e.target.value) })} />
@@ -518,8 +487,8 @@ export default function AdminPage() {
                   {faqsLoading ? <Loader2 className="animate-spin mx-auto mt-4" /> : faqs?.map(faq => (
                     <div key={faq.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/10">
                       <div>
-                        <p className="font-semibold text-sm">{(faq as any).question?.[adminLanguage] || (faq as any).question?.['en']}</p>
-                        <p className="text-xs text-muted-foreground">{(faq as any).answer?.[adminLanguage]?.substring(0, 100) || (faq as any).answer?.['en']?.substring(0, 100)}...</p>
+                        <p className="font-semibold text-sm">{(faq as any).question?.en}</p>
+                        <p className="text-xs text-muted-foreground">{(faq as any).answer?.en?.substring(0, 100)}...</p>
                       </div>
                       <Button variant="ghost" size="icon" onClick={() => deleteDoc(doc(db!, 'faqs', faq.id))}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                     </div>
@@ -533,22 +502,14 @@ export default function AdminPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t.aboutUs}</CardTitle>
+                <CardDescription>Enter content in English.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-bold">{t.english}</label>
                   <Textarea
-                    className="min-h-[150px]"
-                    placeholder={aboutUs?.content?.en || "English content..."}
+                    className="min-h-[250px]"
+                    placeholder={aboutUs?.content?.en || "Enter bank information here..."}
                     onChange={e => setEditingAbout({ ...editingAbout, en: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-bold">{t.amharic}</label>
-                  <Textarea
-                    className="min-h-[150px]"
-                    placeholder={aboutUs?.content?.am || "Amharic content..."}
-                    onChange={e => setEditingAbout({ ...editingAbout, am: e.target.value })}
                   />
                 </div>
                 <Button onClick={handleUpdateAbout} className="gap-2 h-11 px-8"><Save className="w-4 h-4" /> {t.saveChanges}</Button>

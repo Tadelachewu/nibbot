@@ -4,7 +4,6 @@
 import { useMemo } from 'react';
 import {
   Building2,
-  UserCog,
   RefreshCcw,
   Bell,
   HelpCircle,
@@ -113,10 +112,10 @@ export function AppSidebar({ language, onAction }: AppSidebarProps) {
                 cat.items.map((item: any) => (
                   <SidebarMenuButton
                     key={item.id}
-                    onClick={() => onAction({ type: 'service', query: item.title?.[language] || item.title?.['en'], payload: item })}
+                    onClick={() => onAction({ type: 'service', query: item.title?.en, payload: item })}
                     className="h-9 w-full justify-between gap-3 hover:bg-primary/5 group px-3"
                   >
-                    <span className="font-medium text-xs truncate">{item.title?.[language] || item.title?.['en']}</span>
+                    <span className="font-medium text-xs truncate">{item.title?.en}</span>
                     <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </SidebarMenuButton>
                 ))
