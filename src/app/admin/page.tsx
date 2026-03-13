@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -185,15 +186,16 @@ export default function AdminPage() {
       toast({ variant: "destructive", title: "API URL is required" });
       return;
     }
-    toast({ title: "Fetching sample response..." });
-    setTimeout(() => {
-      const mk = rateConfig.mapping || { currencyKey: 'code', buyKey: 'buying', sellKey: 'selling' };
-      setApiPreview([
-        { [mk.currencyKey]: "USD", [mk.buyKey]: "115.4200", [mk.sellKey]: "117.7284", timestamp: new Date().toISOString() },
-        { [mk.currencyKey]: "EUR", [mk.buyKey]: "121.3400", [mk.sellKey]: "123.7668", timestamp: new Date().toISOString() },
-        { [mk.currencyKey]: "GBP", [mk.buyKey]: "145.2100", [mk.sellKey]: "148.1142", timestamp: new Date().toISOString() }
-      ]);
-    }, 1000);
+    toast({ title: "Fetching API data..." });
+    try {
+      const response = await fetch(rateConfig.apiUrl);
+      if (!response.ok) throw new Error("Failed to fetch");
+      const data = await response.json();
+      setApiPreview(data);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error fetching API", description: "Could not connect to the provided URL." });
+      setApiPreview({ error: "Fetch failed" });
+    }
   };
 
   const handleAddService = () => {

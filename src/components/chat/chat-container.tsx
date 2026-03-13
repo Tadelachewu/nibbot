@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -96,29 +97,25 @@ export function ChatContainer({ language, sidebarAction }: ChatContainerProps) {
       const rateConfig = localStore.getRateConfig();
       let currentRates = [];
 
-      if (rateConfig.source === 'api') {
+      if (rateConfig.source === 'api' && rateConfig.apiUrl) {
         setIsTyping(true);
         try {
-          // Simulation of API fetch based on current configuration
-          await new Promise(resolve => setTimeout(resolve, 1200));
+          const response = await fetch(rateConfig.apiUrl);
+          if (!response.ok) throw new Error("API Failure");
+          const apiData = await response.json();
           
           const mk = rateConfig.mapping || { currencyKey: 'code', buyKey: 'buying', sellKey: 'selling' };
           
-          // Using a Convincing Mock API response shape based on the configured mapping
-          const mockData = [
-            { [mk.currencyKey]: "USD", [mk.buyKey]: "115.4200", [mk.sellKey]: "117.7284" },
-            { [mk.currencyKey]: "EUR", [mk.buyKey]: "121.3400", [mk.sellKey]: "123.7668" },
-            { [mk.currencyKey]: "GBP", [mk.buyKey]: "145.2100", [mk.sellKey]: "148.1142" },
-            { [mk.currencyKey]: "AED", [mk.buyKey]: "31.4200", [mk.sellKey]: "32.0484" },
-            { [mk.currencyKey]: "SAR", [mk.buyKey]: "30.7600", [mk.sellKey]: "31.3752" }
-          ];
+          // Data is expected to be an array for simplicity in this dev sample
+          const rawItems = Array.isArray(apiData) ? apiData : (apiData.rates || []);
 
-          currentRates = mockData.map(item => ({
+          currentRates = rawItems.map((item: any) => ({
             currency: item[mk.currencyKey],
             buy: item[mk.buyKey],
             sell: item[mk.sellKey]
           }));
         } catch (e) {
+          console.error("Rate fetch failed, falling back to local store", e);
           currentRates = localStore.getRates();
         } finally {
           setIsTyping(false);

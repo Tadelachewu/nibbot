@@ -1,3 +1,4 @@
+
 type FAQ = { 
   id: string; 
   question: { en: string }; 
@@ -113,7 +114,7 @@ export const localStore = {
     const data = getStore();
     return data.rateConfig || { 
       source: 'api', 
-      apiUrl: 'https://api.nibbank.com/v1/exchange-rates/test',
+      apiUrl: '/api/exchange-rates',
       mapping: {
         currencyKey: 'code',
         buyKey: 'buying',
